@@ -1,0 +1,16 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+const url = process.argv[2];
+if (!url) throw new Error('Usage: npm run fetch-source -- <url>');
+const parsed = new URL(url);
+if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Only public HTTP(S) pages are supported.');
+const response = await fetch(parsed, { headers: { 'User-Agent': 'SourceLoop/1.0 (source archiving)' } });
+if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
+const html = await response.text();
+const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim() ?? parsed.hostname;
+const text = html.replace(/<(script|style|nav|footer|header)[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/p>|<\/h[1-6]>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n\n').trim();
+const safeTitle = title.replace(/"/g, '\\"');
+const file = `${createHash('sha256').update(url).digest('hex').slice(0, 12)}.md`;
+await mkdir('corpus', { recursive: true });
+await writeFile(`corpus/${file}`, `---\ntitle: "${safeTitle}"\nurl: "${url}"\n---\n\n${text}\n`);
+console.log(`Saved ${title} to corpus/${file}`);
