@@ -11,19 +11,25 @@ export type BlogState = {
   claims: Claim[]; reviewNotes: string[]; revisionCount: number; finalPost: string;
   seo: { title: string; metaDescription: string; slug: string; tags: string[] };
   approval: 'pending' | 'approved' | 'rejected'; runId: string; seedUnsupportedClaim: boolean;
-  unresolvedClaims: string[]; autoApprove: boolean;
+  unresolvedClaims: string[]; autoApprove: boolean; warnings: string[];
 };
-const replace = <T,>() => ({ value: (_previous: T, next: T) => next });
+const lastValue = <T>(fallback: T) => ({ reducer: (_previous: T, next: T) => next, default: (): T => fallback });
 export const StateAnnotation = Annotation.Root({
-  topic: Annotation<string>(), brief: Annotation<BlogState['brief']>(),
-  sources: Annotation<Source[]>({ reducer: (_, next) => next, default: () => [] }),
-  researchNotes: Annotation<BlogState['researchNotes']>({ reducer: (_, next) => next, default: () => [] }),
-  outline: Annotation<BlogState['outline']>(), draft: Annotation<BlogState['draft']>({ reducer: (_, next) => next, default: () => ({ sections: [] }) }),
-  claims: Annotation<Claim[]>({ reducer: (_, next) => next, default: () => [] }),
-  reviewNotes: Annotation<string[]>({ reducer: (_, next) => next, default: () => [] }),
-  revisionCount: Annotation<number>({ reducer: (_, next) => next, default: () => 0 }),
-  finalPost: Annotation<string>({ reducer: (_, next) => next, default: () => '' }),
-  seo: Annotation<BlogState['seo']>(), approval: Annotation<'pending' | 'approved' | 'rejected'>(replace<BlogState['approval']>()),
-  runId: Annotation<string>(), seedUnsupportedClaim: Annotation<boolean>(replace<boolean>(), { default: () => false }),
-  unresolvedClaims: Annotation<string[]>({ reducer: (_, next) => next, default: () => [] }), autoApprove: Annotation<boolean>(replace<boolean>(), { default: () => false }),
+  topic: Annotation<string>(lastValue<string>('')),
+  brief: Annotation<BlogState['brief']>(lastValue<BlogState['brief']>({ audience: 'general readers', tone: 'clear', minWords: 800, maxWords: 1000 })),
+  sources: Annotation<Source[]>(lastValue<Source[]>([])),
+  researchNotes: Annotation<BlogState['researchNotes']>(lastValue<BlogState['researchNotes']>([])),
+  outline: Annotation<BlogState['outline']>(lastValue<BlogState['outline']>({ sections: [] })),
+  draft: Annotation<BlogState['draft']>(lastValue<BlogState['draft']>({ sections: [] })),
+  claims: Annotation<Claim[]>(lastValue<Claim[]>([])),
+  reviewNotes: Annotation<string[]>(lastValue<string[]>([])),
+  revisionCount: Annotation<number>(lastValue<number>(0)),
+  finalPost: Annotation<string>(lastValue<string>('')),
+  seo: Annotation<BlogState['seo']>(lastValue<BlogState['seo']>({ title: '', metaDescription: '', slug: '', tags: [] })),
+  approval: Annotation<BlogState['approval']>(lastValue<BlogState['approval']>('pending')),
+  runId: Annotation<string>(lastValue<string>('')),
+  seedUnsupportedClaim: Annotation<boolean>(lastValue<boolean>(false)),
+  unresolvedClaims: Annotation<string[]>(lastValue<string[]>([])),
+  autoApprove: Annotation<boolean>(lastValue<boolean>(false)),
+  warnings: Annotation<string[]>(lastValue<string[]>([])),
 });

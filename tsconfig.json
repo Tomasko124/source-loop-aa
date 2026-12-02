@@ -1,9 +1,14 @@
 {
   "compilerOptions": {
-    "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext", "strict": true,
-    "esModuleInterop": true, "skipLibCheck": true, "forceConsistentCasingInFileNames": true,
-    "outDir": "dist", "rootDir": ".", "types": ["node"]
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "outDir": "dist",
+    "types": ["node"]
   },
-  "include": ["src/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"],
-  "exclude": ["src/**/*.tsx", "src/components/**", "src/pages/**", "src/hooks/**", "src/main.tsx"]
+  "include": ["src", "scripts", "tests"]
 }

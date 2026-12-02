@@ -7,25 +7,26 @@ import { edit } from './agents/editor.js';
 import { seo } from './agents/seo.js';
 import { StateAnnotation, type BlogState } from './state.js';
 import { LocalTrace, traced } from './trace.js';
-import { roleConfig } from './config.js';
 
 export function buildGraph(trace: LocalTrace) {
-  const wrap = (name: string, role: Parameters<typeof traced>[2], fn: (s: BlogState) => Promise<Partial<BlogState>>) => async (s: BlogState) => {
-    const result = await traced(trace, name, role, s as unknown as Record<string, unknown>, s.revisionCount, () => fn(s));
-    return result;
-  };
+  const wrap = (name: string, role: Parameters<typeof traced>[2], fn: (s: BlogState) => Promise<Partial<BlogState>>) => async (s: BlogState) =>
+    traced(trace, name, role, s as unknown as Record<string, unknown>, s.revisionCount, () => fn(s));
   const graph = new StateGraph(StateAnnotation)
-    .addNode('researcher', wrap('researcher', 'researcher', research))
-    .addNode('outliner', wrap('outliner', 'outliner', outline))
-    .addNode('writer', wrap('writer', 'writer', writeDraft))
-    .addNode('factchecker', wrap('factchecker', 'factchecker', factCheck))
-    .addNode('editor', wrap('editor', 'editor', edit))
-    .addNode('seo', wrap('seo', 'seo', seo))
-    .addEdge(START, 'researcher').addEdge('researcher', 'outliner').addEdge('outliner', 'writer').addEdge('writer', 'factchecker')
-    .addConditionalEdges('factchecker', (s: BlogState) => {
-      const failed = s.claims.some((c) => c.verdict !== 'supported');
-      return failed && s.revisionCount <= Number(process.env.MAX_REVISIONS ?? 2) ? 'writer' : 'editor';
-    }, { writer: 'writer', editor: 'editor' })
-    .addEdge('editor', 'seo').addEdge('seo', END);
+    .addNode('researcher_agent', wrap('researcher_agent', 'researcher', research))
+    .addNode('outliner_agent', wrap('outliner_agent', 'outliner', outline))
+    .addNode('writer_agent', wrap('writer_agent', 'writer', writeDraft))
+    .addNode('factchecker_agent', wrap('factchecker_agent', 'factchecker', factCheck))
+    .addNode('editor_agent', wrap('editor_agent', 'editor', edit))
+    .addNode('seo_agent', wrap('seo_agent', 'seo', seo))
+    .addEdge(START, 'researcher_agent')
+    .addEdge('researcher_agent', 'outliner_agent')
+    .addEdge('outliner_agent', 'writer_agent')
+    .addEdge('writer_agent', 'factchecker_agent')
+    .addConditionalEdges('factchecker_agent', (s: BlogState) => {
+      const failed = s.claims.some((claim) => claim.verdict !== 'supported');
+      return failed && s.revisionCount <= Number(process.env.MAX_REVISIONS ?? 2) ? 'writer_agent' : 'editor_agent';
+    }, { writer_agent: 'writer_agent', editor_agent: 'editor_agent' })
+    .addEdge('editor_agent', 'seo_agent')
+    .addEdge('seo_agent', END);
   return graph.compile();
 }

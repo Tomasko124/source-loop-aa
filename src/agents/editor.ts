@@ -1,17 +1,20 @@
 import { textCall } from '../llm.js';
-import { citations, markUnresolved, wordCount } from '../guards.js';
+import { citations, markUnresolved, restoreUnverifiedMarkers, wordCount } from '../guards.js';
+import { loadPrompt } from '../prompts.js';
 import type { BlogState } from '../state.js';
 export async function edit(state: BlogState) {
-  const filtered = state.unresolvedClaims.length ? markUnresolved(state.draft.sections, state.claims) : { sections: state.draft.sections, unresolved: [] as string[] };
-  let body = filtered.sections.map((s) => `## ${s.heading}\n\n${s.markdown}`).join('\n\n');
+  const atCap = state.revisionCount >= Number(process.env.MAX_REVISIONS ?? 2) && state.claims.some((claim) => claim.verdict !== 'supported');
+  const marked = atCap ? markUnresolved(state.draft.sections, state.claims) : { sections: state.draft.sections, unresolved: [] as string[] };
+  let body = marked.sections.map((section) => `## ${section.heading}\n\n${section.markdown}`).join('\n\n');
+  const originalCitations = citations(body);
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const before = citations(body);
-    const candidate = await textCall('editor', 'Edit style and flow only for the target audience. Do not add facts or citations. Preserve all citation markers. Return only the full markdown body.', JSON.stringify({ brief: state.brief, draft: body, feedback: attempt ? `Must be ${state.brief.minWords}-${state.brief.maxWords} words; current count ${wordCount(body)}.` : '' }));
-    const after = citations(candidate);
-    body = after.every((id) => before.includes(id)) ? candidate : body;
+    const candidate = await textCall('editor', await loadPrompt('editor'), JSON.stringify({ brief: state.brief, draft: body, feedback: attempt ? `Must be ${state.brief.minWords}-${state.brief.maxWords} words; current count ${wordCount(body)}.` : '' }));
+    const candidateCitations = citations(candidate);
+    if (candidateCitations.every((id) => originalCitations.includes(id))) body = candidate;
+    body = restoreUnverifiedMarkers(body, marked.sections);
     if (wordCount(body) >= state.brief.minWords && wordCount(body) <= state.brief.maxWords) break;
   }
-  if (citations(body).some((id) => !citations(state.draft.sections.map((s) => s.markdown).join('\n')).includes(id))) throw new Error('Editor introduced a new citation');
-  if (wordCount(body) < state.brief.minWords || wordCount(body) > state.brief.maxWords) throw new Error(`Editor could not meet word range (${wordCount(body)} words).`);
-  return { finalPost: body, unresolvedClaims: filtered.unresolved };
+  if (citations(body).some((id) => !citations(state.draft.sections.map((section) => section.markdown).join('\n')).includes(id))) throw new Error('Editor introduced a new citation');
+  const warnings = wordCount(body) < state.brief.minWords || wordCount(body) > state.brief.maxWords ? [`Editor word count ${wordCount(body)} is outside requested range ${state.brief.minWords}-${state.brief.maxWords}.`] : [];
+  return { finalPost: body, unresolvedClaims: marked.unresolved, warnings };
 }
