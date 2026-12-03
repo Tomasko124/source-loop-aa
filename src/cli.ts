@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import readline from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
+import { requestApproval } from './approval.js';
 import { buildGraph } from './graph.js';
 import { LocalTrace } from './trace.js';
 import { assemblePost, validateCitations, wordCount } from './guards.js';
@@ -19,6 +20,7 @@ async function main() {
   const runId = new Date().toISOString().replace(/[:.]/g, '-') + '-' + randomUUID().slice(0, 8);
   const autoApprove = process.argv.includes('--auto-approve'); const trace = new LocalTrace(runId);
   const state: BlogState = { topic, brief, sources: [], researchNotes: [], outline: { sections: [] }, draft: { sections: [] }, claims: [], reviewNotes: [], revisionCount: 0, finalPost: '', seo: { title: '', metaDescription: '', slug: '', tags: [] }, approval: 'pending', runId, seedUnsupportedClaim: process.argv.includes('--seed-unsupported-claim'), unresolvedClaims: [], autoApprove, warnings: [] };
+  if (!autoApprove) console.log('Please do not press keys while SourceLoop is running. It will ask for approval after the pipeline completes.');
   let outputDir = `output/${runId}`;
   try {
     Object.assign(state, await buildGraph(trace).invoke(state as never));
@@ -31,16 +33,22 @@ async function main() {
     }
     await saveState(outputDir, state);
     console.log(`Title: ${state.seo.title}\nDescription: ${state.seo.metaDescription}\nWord count: ${wordCount(state.finalPost)}\nUnresolved claims:\n${state.unresolvedClaims.length ? state.unresolvedClaims.map((claim) => `- ${claim}`).join('\n') : '- none'}\nWarnings:\n${state.warnings.length ? state.warnings.map((warning) => `- ${warning}`).join('\n') : '- none'}\nPost path: ${outputDir}/post.md`);
-    let response = 'approve';
+    if (!autoApprove && !stdin.isTTY) {
+      console.error('No interactive input; rerun with --auto-approve or in a terminal.');
+      throw new Error('Approval requires an interactive terminal.');
+    }
+    let decision: 'approve' | 'reject' | 'revise' = 'approve';
+    let feedback = '';
     if (!autoApprove) {
       const rl = readline.createInterface({ input: stdin, output: stdout });
-      response = (await rl.question(`Approve / reject / revise-with-feedback?\nUnresolved claims: ${state.unresolvedClaims.join(' | ') || 'none'}\nWarnings: ${state.warnings.join(' | ') || 'none'}\n`)).trim().toLowerCase(); rl.close();
+      const approval = await requestApproval((prompt) => rl.question(prompt), state.unresolvedClaims, state.warnings);
+      decision = approval.decision; feedback = approval.feedback; rl.close();
     }
-    if (response === 'approve' || autoApprove) {
+    if (decision === 'approve' || autoApprove) {
       state.approval = 'approved'; await writeFile(`${outputDir}/post.md`, post);
     } else {
       state.approval = 'rejected';
-      if (response.startsWith('revise')) state.reviewNotes.push(`Approval feedback for a subsequent run: ${response.slice('revise-with-feedback'.length).trim()}`);
+      if (decision === 'revise') state.reviewNotes.push(`Approval feedback for a subsequent run: ${feedback}`);
     }
     await saveState(outputDir, state);
     console.log(`Run trace: ${trace.directory}/trace.md`);

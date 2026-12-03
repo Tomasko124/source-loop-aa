@@ -1,11 +1,39 @@
 import type { BlogState, Claim, DraftSection, Source } from './state.js';
-const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+
+export function normalizeForMatch(text: string): string {
+  return text.normalize('NFKC').replace(/\[\s*(\d+|citation needed|update)\s*\]/gi, ' ').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+}
+function quoteFound(quote: string, sourceText: string): boolean {
+  const source = normalizeForMatch(sourceText);
+  const fragments = quote.split(/\.\.\.|…/).map(normalizeForMatch).filter((part) => part.length >= 25);
+  if (quote.includes('...') || quote.includes('…')) {
+    if (!fragments.length) return false;
+    let cursor = 0;
+    for (const fragment of fragments) {
+      const foundAt = source.indexOf(fragment, cursor);
+      if (foundAt < 0) return false;
+      cursor = foundAt + fragment.length;
+    }
+    return true;
+  }
+  const normalized = normalizeForMatch(quote);
+  return normalized.length >= 30 && source.includes(normalized);
+}
 export function guardEvidence(claims: Claim[], sources: Source[]): Claim[] {
   return claims.map((claim) => {
     if (!claim.sourceIds.length) return { ...claim, verdict: 'unsupported', reason: claim.reason || 'No citations provided.' };
-    const cited = sources.filter((s) => claim.sourceIds.includes(s.id));
-    const valid = cited.some((s) => claim.evidenceQuote.length > 0 && normalize(s.text).includes(normalize(claim.evidenceQuote)));
-    return valid ? claim : { ...claim, verdict: 'unsupported', reason: 'Evidence quote was not found verbatim in the cited source.' };
+    const cited = sources.filter((source) => claim.sourceIds.includes(source.id));
+    const valid = cited.some((source) => quoteFound(claim.evidenceQuote, source.text));
+    return valid ? claim : { ...claim, verdict: 'unsupported', reason: 'Evidence quote was not found in the cited source.' };
+  });
+}
+export function deduplicateClaims(claims: Claim[]): Claim[] {
+  const seen = new Set<string>();
+  return claims.filter((claim) => {
+    const key = `${claim.sectionId}:${normalizeForMatch(claim.text)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
 }
 export const wordCount = (text: string) => (text.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? []).length;
@@ -29,7 +57,7 @@ export function sanitizeSlug(slug: string): string {
   return slug.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 export function markUnresolved(sections: DraftSection[], claims: Claim[]) {
-  const failed = claims.filter((claim) => claim.verdict !== 'supported');
+  const failed = deduplicateClaims(claims.filter((claim) => claim.verdict !== 'supported'));
   const markers = new Map<string, string[]>();
   for (const claim of failed) markers.set(claim.sectionId, [...(markers.get(claim.sectionId) ?? []), `> **Unverified claim:** ${claim.text} (${claim.reason})`]);
   return {

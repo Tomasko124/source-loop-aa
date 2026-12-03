@@ -9,9 +9,23 @@ export async function research(state: BlogState) {
   const corpus = await loadCorpus();
   const prompt = await loadPrompt('researcher');
   const proposed = await jsonCall('researcher', prompt, JSON.stringify({ topic: state.topic }), queries);
-  const passageMap = new Map<string, Passage>();
-  for (const query of proposed.queries) for (const passage of selectChunks(query, corpus, 3)) passageMap.set(`${passage.sourceId}:${passage.text.slice(0, 40)}`, passage);
-  const passages = [...passageMap.values()].slice(0, 4);
+  const candidates = new Map<string, Passage>();
+  for (const query of proposed.queries) for (const passage of selectChunks(query, corpus, 5)) candidates.set(`${passage.sourceId}:${passage.text}`, passage);
+  const bySource = new Map<string, Passage[]>();
+  for (const passage of candidates.values()) bySource.set(passage.sourceId, [...(bySource.get(passage.sourceId) ?? []), passage]);
+  const sourceOrder = [...bySource.keys()];
+  const passages: Passage[] = [];
+  const counts = new Map<string, number>();
+  for (let round = 0; round < 3 && passages.length < 8; round += 1) {
+    for (const sourceId of sourceOrder) {
+      if (passages.length >= 8) break;
+      if ((counts.get(sourceId) ?? 0) >= 3) continue;
+      const next = bySource.get(sourceId)?.[round];
+      if (!next) continue;
+      passages.push(next);
+      counts.set(sourceId, (counts.get(sourceId) ?? 0) + 1);
+    }
+  }
   const sourceIds = [...new Set(passages.map((passage) => passage.sourceId))];
   const sources: Source[] = sourceIds.map((id, index) => {
     const source = corpus.find((doc) => doc.id === id)!;

@@ -36,7 +36,9 @@ Each role accepts `<ROLE>_MODEL` and `<ROLE>_TEMPERATURE` environment overrides.
 
 Install Node.js 20+ and Ollama, then run `ollama pull qwen2.5:7b` and `npm install`. Copy `.env.example` to `.env` only if you need custom configuration or LangSmith. Add real `.md` or `.txt` articles to `corpus/` with `title` and `url` front matter; see `corpus/README.md`. Or add one with `npm run fetch-source -- <public-url>`. `CORPUS_DIR` can point retrieval at another directory (tests use the fake fixture instead of `corpus/`).
 
-Retrieval chunks article text into roughly 1,200-character passages with overlap and BM25-ranks them. Full source text remains in shared state for the literal evidence-quote guard; model calls receive only selected chunks. Outliner sees only research notes and short source titles. Writer and Fact-checker receive section-specific passages.
+Retrieval chunks article text into roughly 1,200-character passages with overlap and BM25-ranks them. The Researcher proposes 3-5 queries and sends at most eight ranked passages onward, with no more than three passages from a source; it distributes selections across at least three distinct sources when those are available. Full source text remains in shared state for the evidence guard; model calls receive only selected chunks. Outliner sees only research notes and short source titles. Writer and Fact-checker receive section-specific passages.
+
+The evidence guard normalizes text with Unicode NFKC, strips bracketed numbered/citation-needed/update markers, lowercases, and removes punctuation and spacing. A non-ellipsis quote must normalize to at least 30 letters/digits and appear inside one of the cited sources. An ellipsis quote is checked as ordered normalized fragments, each at least 25 characters. The Fact-checker is directed to copy exact individual sentences without bracket markers; a quote-guard-only mismatch receives one exact-quote retry before a section is sent back to the Writer. Claims are deduplicated by normalized text within each section, and unresolved reporting reflects only the final fact-check pass.
 
 ## Commands
 
@@ -48,7 +50,7 @@ npm run fetch-source -- https://your-public-article-url
 npm run pipeline -- --topic "Your topic" --audience "Your readers" --words 800-1000 --tone "Clear and practical"
 ```
 
-Add `--auto-approve` for non-interactive publishing. `--seed-unsupported-claim` is an explicit fault-injection flag that asks the first Writer call to include an unsourced statistic; its trace must be described as fault-injected. Do not use it for normal publishing. `MAX_REVISIONS` defaults to 2.
+Add `--auto-approve` for non-interactive publishing. Without it, the CLI prints a note not to press keys during generation, then accepts only `approve`, `reject`, or `revise` with optional feedback; empty or invalid input is re-prompted. When stdin is not a terminal, the pipeline saves `state.json`, exits non-zero, and says to rerun with `--auto-approve` or in a terminal. `--seed-unsupported-claim` is an explicit fault-injection flag that asks the first Writer call to include an unsourced statistic; its trace must be described as fault-injected. Do not use it for normal publishing. `MAX_REVISIONS` defaults to 2.
 
 ## Unresolved claims and length warnings
 

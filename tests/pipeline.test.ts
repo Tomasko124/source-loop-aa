@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import path from 'node:path';
 import { buildGraph } from '../src/graph.js';
 import { edit } from '../src/agents/editor.js';
-import { assemblePost, citations, markUnresolved, sanitizeSlug, validateCitations, validateSeo } from '../src/guards.js';
+import { factCheck } from '../src/agents/factchecker.js';
+import { requestApproval } from '../src/approval.js';
+import { assemblePost, citations, deduplicateClaims, guardEvidence, markUnresolved, normalizeForMatch, sanitizeSlug, validateCitations, validateSeo } from '../src/guards.js';
 import { chunkText, loadCorpus, selectChunks } from '../src/retrieval.js';
 import { LocalTrace } from '../src/trace.js';
 import type { BlogState, Claim, DraftSection, Source } from '../src/state.js';
@@ -106,6 +108,45 @@ describe('offline pipeline', () => {
     const output = await edit(state);
     expect(citations(output.finalPost)).toEqual(['S1']);
     expect(output.warnings).toHaveLength(1);
+  });
+
+  it('normalizes citation markers, spacing, curly punctuation, and case in quotes', () => {
+    const source: Source = { ...fixtureSource, text: 'The [1] QUICK “brown” fox [citation needed] jumps over the lazy dog with remarkable speed.' };
+    const claim: Claim = { id: 'c1', text: 'The fox jumps.', sourceIds: ['S1'], verdict: 'supported', evidenceQuote: 'the   quick “BROWN” fox jumps over the lazy dog with remarkable speed', reason: '', sectionId: 's1' };
+    expect(guardEvidence([claim], [source])[0].verdict).toBe('supported');
+    expect(normalizeForMatch('[2] ABC!')).toBe('abc');
+  });
+
+  it('rejects absent quotes and verifies ellipsis fragments in order', () => {
+    const source: Source = { ...fixtureSource, text: 'First fragment has more than twenty five characters here. A gap. Second fragment also has over twenty five characters.' };
+    const absent: Claim = { id: 'c1', text: 'Absent', sourceIds: ['S1'], verdict: 'supported', evidenceQuote: 'A completely unrelated sentence that is nowhere inside this source text.', reason: '', sectionId: 's1' };
+    const ellipsis: Claim = { ...absent, id: 'c2', evidenceQuote: 'First fragment has more than twenty five characters...Second fragment also has over twenty five characters.' };
+    const reversed: Claim = { ...absent, id: 'c3', evidenceQuote: 'Second fragment also has over twenty five characters...First fragment has more than twenty five characters here.' };
+    expect(guardEvidence([absent, ellipsis, reversed], [source]).map((claim) => claim.verdict)).toEqual(['unsupported', 'supported', 'unsupported']);
+  });
+
+  it('deduplicates claim text within a section while keeping different sections', () => {
+    const claims: Claim[] = [
+      { id: 'a', text: 'A repeated claim!', sourceIds: [], verdict: 'unsupported', evidenceQuote: '', reason: '', sectionId: 's1' },
+      { id: 'b', text: 'a repeated claim', sourceIds: [], verdict: 'unsupported', evidenceQuote: '', reason: '', sectionId: 's1' },
+      { id: 'c', text: 'A repeated claim', sourceIds: [], verdict: 'unsupported', evidenceQuote: '', reason: '', sectionId: 's2' },
+    ];
+    expect(deduplicateClaims(claims).map((claim) => claim.id)).toEqual(['a', 'c']);
+  });
+
+  it('replaces unresolved reporting with only the final fact-check pass', async () => {
+    const state = baseState();
+    state.unresolvedClaims = ['stale earlier concern'];
+    state.draft.sections = [{ id: 's1', heading: 'Heading s1', markdown: `The sample project tests verify a sample claim [S1].` }];
+    const output = await factCheck(state);
+    expect(output.unresolvedClaims).toEqual([]);
+  });
+
+  it('asks again after empty approval input', async () => {
+    const ask = vi.fn().mockResolvedValueOnce('').mockResolvedValueOnce('approve');
+    await expect(requestApproval(ask, [], [])).resolves.toEqual({ decision: 'approve', feedback: '' });
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(ask.mock.calls[1][0]).toContain('Please enter approve');
   });
 
   it('validates SEO and sanitizes slugs deterministically', () => {
