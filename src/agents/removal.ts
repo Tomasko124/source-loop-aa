@@ -6,20 +6,23 @@ export async function removeUnsupportedAtCap(state: BlogState) {
   const removed: RemovedClaim[] = [...state.removedClaims];
   const unresolved: string[] = [];
   const sections = state.draft.sections.map((section) => {
-    let body = section.markdown;
+    let body = section.markdown.split('\n').filter((line) => !line.startsWith('> **Unverified claim:**')).join('\n').trimStart();
+    let markerLines = Array.from(new Set(section.markdown.split('\n').filter((line) => line.startsWith('> **Unverified claim:**'))));
     for (const claim of state.claims.filter((item) => item.sectionId === section.id && item.verdict !== 'supported')) {
-      const target = splitSentences(body).find((sentence) => normalizeForMatch(sentence) === normalizeForMatch(claim.text));
-      if (!target) continue;
-      const remaining = splitSentences(body).filter((sentence) => sentence !== target).join(' ');
-      if (wordCount(remaining) < 60) {
-        unresolved.push(`${claim.text} — ${claim.reason}`);
-        body = `> **Unverified claim:** ${claim.text} (${claim.reason})\n\n${body}`;
-      } else {
+      const sentences = splitSentences(body);
+      const target = sentences.find((sentence) => normalizeForMatch(sentence) === normalizeForMatch(claim.text));
+      const remaining = target ? sentences.filter((sentence) => sentence !== target).join(' ') : body;
+      const marker = `> **Unverified claim:** ${claim.text} (${claim.reason})`;
+      if (target && wordCount(remaining) >= 60) {
         body = remaining;
+        markerLines = markerLines.filter((line) => line !== marker);
         removed.push({ sectionId: section.id, sentence: claim.text, reason: claim.reason });
+        continue;
       }
+      unresolved.push(`${claim.text} — ${claim.reason}`);
+      if (!markerLines.includes(marker)) markerLines.push(marker);
     }
-    return { ...section, markdown: body };
+    return { ...section, markdown: [...markerLines, body].filter(Boolean).join('\n\n') };
   });
   return {
     draft: { sections },

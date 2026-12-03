@@ -210,6 +210,29 @@ describe('offline pipeline', () => {
     expect(output.removedClaims).toEqual([{ sectionId: 's1', sentence: 'Unsupported fixture claim.', reason: 'No source support.' }]);
   });
 
+  it('marks an unsupported claim when its sentence cannot be found in the section', async () => {
+    const state = baseState();
+    const claim: Claim = { id: 'missing', text: 'Sentence absent from this section.', sourceIds: ['S1'], verdict: 'unsupported', evidenceQuote: '', reason: 'Missing from draft.', sectionId: 's1' };
+    const marker = '> **Unverified claim:** Sentence absent from this section. (Missing from draft.)';
+    state.claims = [claim];
+    state.draft.sections = [{ id: 's1', heading: 'Facts', markdown: `${marker}\n\n${marker}\n\n${Array(65).fill('safe').join(' ')}.` }];
+    const output = await removeUnsupportedAtCap(state);
+    expect(output.draft.sections[0].markdown.split(marker)).toHaveLength(2);
+    expect(output.unresolvedClaims).toEqual(['Sentence absent from this section. — Missing from draft.']);
+    expect(output.removedClaims).toEqual([]);
+  });
+
+  it('deletes a located unsupported sentence when exactly 60 words remain', async () => {
+    const state = baseState();
+    state.claims = [{ id: 'located', text: 'Claim to remove.', sourceIds: ['S1'], verdict: 'unsupported', evidenceQuote: '', reason: 'No support.', sectionId: 's1' }];
+    state.draft.sections = [{ id: 's1', heading: 'Facts', markdown: `Claim to remove [S1]. ${Array(60).fill('safe').join(' ')}.` }];
+    const output = await removeUnsupportedAtCap(state);
+    expect(output.draft.sections[0].markdown).not.toContain('Claim to remove');
+    expect(output.draft.sections[0].markdown).not.toContain('Unverified claim');
+    expect(output.removedClaims).toEqual([{ sectionId: 's1', sentence: 'Claim to remove.', reason: 'No support.' }]);
+    expect(output.unresolvedClaims).toEqual([]);
+  });
+
   it('replaces unresolved reporting with only the final fact-check pass', async () => {
     const state = baseState();
     state.unresolvedClaims = ['stale earlier concern'];
