@@ -2,8 +2,10 @@ import { z } from 'zod';
 import { jsonCall } from '../llm.js';
 import { loadPrompt } from '../prompts.js';
 import { selectChunks } from '../retrieval.js';
+import { wordCount } from '../guards.js';
 import type { BlogState, DraftSection } from '../state.js';
 const schema = z.object({ markdown: z.string().min(20) });
+
 export async function writeDraft(state: BlogState) {
   const sections: DraftSection[] = [...state.draft.sections];
   const flagged = new Set(state.claims.filter((claim) => claim.verdict !== 'supported').map((claim) => claim.sectionId));
@@ -23,4 +25,38 @@ export async function writeDraft(state: BlogState) {
     if (index < 0) sections.push(item); else sections[index] = item;
   }
   return { draft: { sections: state.outline.sections.map((section) => sections.find((item) => item.id === section.id)!).filter(Boolean) } };
+}
+
+export async function expandDraft(state: BlogState) {
+  const sections = state.draft.sections.map((section) => ({ ...section }));
+  const sectionTarget = Math.round(((state.brief.minWords + state.brief.maxWords) / 2) / Math.max(sections.length, 1));
+  const allHeadings = sections.map((section) => section.heading);
+  let rounds = 0;
+  while (rounds < 2 && sections.reduce((total, section) => total + wordCount(section.markdown), 0) < state.brief.minWords) {
+    const shortest = [...sections].sort((a, b) => wordCount(a.markdown) - wordCount(b.markdown))[0];
+    const outline = state.outline.sections.find((section) => section.id === shortest.id)!;
+    const sources = state.sources.filter((source) => outline.sourceIds.includes(source.id));
+    const passages = selectChunks(`${outline.heading} ${outline.goal} ${outline.keyClaims.join(' ')}`, sources, 4);
+    const result = await jsonCall<z.infer<typeof schema>>('writer', await loadPrompt('writer'), JSON.stringify({
+      task: 'Expand only the selected short section. Return the complete replacement body for this section.',
+      brief: state.brief,
+      sectionWordTarget: sectionTarget,
+      allSectionHeadings: allHeadings,
+      outline,
+      currentSectionBody: shortest.markdown,
+      sourcePassages: passages.map(({ sourceId, text }) => ({ sourceId, text })),
+      instructions: 'Add only detail explicitly supported by supplied passages. Every factual sentence must end with its citation [S#]. Do not add uncited facts, advice, or generalizations. Do not mention word counts in the article text. Do not expand any other section.',
+    }), schema);
+    sections[sections.findIndex((section) => section.id === shortest.id)] = { ...shortest, markdown: result.markdown };
+    rounds += 1;
+  }
+  return { draft: { sections }, expansionRounds: rounds, expansionComplete: true };
+}
+
+export function draftWordCount(sections: DraftSection[]) {
+  return sections.reduce((total, section) => total + wordCount(section.markdown), 0);
+}
+
+export function expansionNeeded(state: BlogState) {
+  return !state.expansionComplete && draftWordCount(state.draft.sections) < state.brief.minWords;
 }

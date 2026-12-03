@@ -2,15 +2,16 @@ import { ChatOllama } from '@langchain/ollama';
 import { ChatOpenAI } from '@langchain/openai';
 import { roleConfig, OLLAMA_BASE_URL, type Role } from './config.js';
 
-export function modelFor(role: Role) {
+export function modelFor(role: Role, temperatureOverride?: number) {
   const config = roleConfig[role];
+  const temperature = temperatureOverride ?? config.temperature;
   if (config.provider === 'openai-compatible') {
-    return new ChatOpenAI({ model: config.model, temperature: config.temperature, apiKey: process.env.LLM_API_KEY ?? 'ollama', configuration: { baseURL: process.env.LLM_BASE_URL } });
+    return new ChatOpenAI({ model: config.model, temperature, apiKey: process.env.LLM_API_KEY ?? 'ollama', configuration: { baseURL: process.env.LLM_BASE_URL } });
   }
-  return new ChatOllama({ model: config.model, temperature: config.temperature, numCtx: 8192, baseUrl: OLLAMA_BASE_URL });
+  return new ChatOllama({ model: config.model, temperature, numCtx: 8192, baseUrl: OLLAMA_BASE_URL });
 }
-export async function jsonCall<T>(role: Role, system: string, user: string, schema: { parse(value: unknown): T }): Promise<T> {
-  const llm = modelFor(role);
+export async function jsonCall<T>(role: Role, system: string, user: string, schema: { parse(value: unknown): T }, options: { temperature?: number } = {}): Promise<T> {
+  const llm = modelFor(role, options.temperature);
   let feedback = '';
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const response = await llm.invoke(`${system}\nReturn only valid JSON. ${feedback}\n\n${user}`);

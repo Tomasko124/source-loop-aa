@@ -19,7 +19,7 @@ async function main() {
   const brief = { audience: arg('audience', 'general readers'), tone: arg('tone', 'clear and engaging'), ...words(arg('words', '800-1000')) };
   const runId = new Date().toISOString().replace(/[:.]/g, '-') + '-' + randomUUID().slice(0, 8);
   const autoApprove = process.argv.includes('--auto-approve'); const trace = new LocalTrace(runId);
-  const state: BlogState = { topic, brief, sources: [], researchNotes: [], outline: { sections: [] }, draft: { sections: [] }, claims: [], reviewNotes: [], revisionCount: 0, finalPost: '', seo: { title: '', metaDescription: '', slug: '', tags: [] }, approval: 'pending', runId, seedUnsupportedClaim: process.argv.includes('--seed-unsupported-claim'), unresolvedClaims: [], autoApprove, warnings: [] };
+  const state: BlogState = { topic, brief, sources: [], researchNotes: [], outline: { sections: [] }, draft: { sections: [] }, claims: [], reviewNotes: [], revisionCount: 0, finalPost: '', seo: { title: '', metaDescription: '', slug: '', tags: [] }, approval: 'pending', runId, seedUnsupportedClaim: process.argv.includes('--seed-unsupported-claim'), unresolvedClaims: [], autoApprove, warnings: [], expansionRounds: 0, expansionComplete: false };
   if (!autoApprove) console.log('Please do not press keys while SourceLoop is running. It will ask for approval after the pipeline completes.');
   let outputDir = `output/${runId}`;
   try {

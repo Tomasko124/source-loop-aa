@@ -1,34 +1,81 @@
 import { z } from 'zod';
 import { jsonCall } from '../llm.js';
-import { deduplicateClaims, guardEvidence } from '../guards.js';
+import { deduplicateClaims, guardEvidence, quoteMatchesSource } from '../guards.js';
 import { loadPrompt } from '../prompts.js';
 import { selectChunks } from '../retrieval.js';
 import type { BlogState, Claim } from '../state.js';
-const schema = z.object({ claims: z.array(z.object({ id: z.string(), text: z.string(), sourceIds: z.array(z.string()), verdict: z.enum(['supported', 'partially_supported', 'unsupported']), evidenceQuote: z.string(), reason: z.string(), sectionId: z.string() })) });
+const schema = z.object({ sentences: z.array(z.object({ sentenceId: z.string(), text: z.string(), factual: z.boolean(), verdict: z.enum(['supported', 'partially_supported', 'unsupported']), sourceIds: z.array(z.string()), evidenceQuote: z.string(), reason: z.string() })) });
+const entailmentSchema = z.object({ entailed: z.boolean(), reason: z.string() });
 const quoteGuardReason = 'Evidence quote was not found in the cited source.';
+const citationIds = (sentence: string) => [...new Set([...sentence.matchAll(/\[(S\d+)\]/g)].map((match) => match[1]))];
+
 export async function factCheck(state: BlogState) {
   const claims: Claim[] = [];
   const basePrompt = await loadPrompt('factchecker');
   for (const section of state.draft.sections) {
-    const citedIds = [...new Set([...section.markdown.matchAll(/\[(S\d+)\]/g)].map((match) => match[1]))];
+    const sentences = splitSectionSentences(section.markdown);
+    if (!sentences.length) continue;
+    const citedIds = [...new Set(sentences.flatMap(citationIds))];
     const citedSources = state.sources.filter((source) => citedIds.includes(source.id));
     const passages = selectChunks(section.markdown, citedSources, 4);
     const sourcePassages = passages.map(({ sourceId, text }) => ({ sourceId, text }));
-    const user = JSON.stringify({ sectionId: section.id, draft: section.markdown, sourcePassages });
-    const result = await jsonCall<z.infer<typeof schema>>('factchecker', basePrompt, user, schema);
-    for (const modelClaim of result.claims) {
-      let claim: Claim = { ...modelClaim, sectionId: section.id };
-      const checked = guardEvidence([claim], state.sources)[0];
-      if (checked.verdict === 'unsupported' && checked.reason === quoteGuardReason && modelClaim.verdict !== 'unsupported') {
-        const retryPrompt = `${basePrompt}\n\nQuote-guard retry: re-check this single claim. Return one exact source sentence copied from the supplied passage without its bracketed citation markers. Do not paraphrase. If no exact sentence supports it, use verdict unsupported and evidenceQuote an empty string.`;
-        const retry = await jsonCall<z.infer<typeof schema>>('factchecker', retryPrompt, JSON.stringify({ task: 'Repair the evidence quote for this claim only.', claim: modelClaim, sourcePassages }), schema);
-        const retried = retry.claims.find((candidate) => candidate.id === modelClaim.id) ?? retry.claims[0];
-        if (retried) claim = { ...retried, sectionId: section.id };
+    const result = await jsonCall<z.infer<typeof schema>>('factchecker', basePrompt, JSON.stringify({ sectionId: section.id, sentences: sentences.map((text, index) => ({ sentenceId: `${section.id}-sentence-${index + 1}`, text })), sourcePassages }), schema);
+    const byId = new Map(result.sentences.map((answer) => [answer.sentenceId, answer]));
+    const nonFactualLimit = Math.floor(sentences.length * 0.3);
+    let nonFactualCount = 0;
+    for (let index = 0; index < sentences.length; index += 1) {
+      const sentence = sentences[index];
+      const sentenceId = `${section.id}-sentence-${index + 1}`;
+      const answer = byId.get(sentenceId);
+      const acceptedAsNonFactual = answer?.factual === false && nonFactualCount < nonFactualLimit;
+      if (answer?.factual === false) nonFactualCount += 1;
+      if (acceptedAsNonFactual) continue;
+      const citedSentenceIds = citationIds(sentence);
+      let claim: Claim = {
+        id: sentenceId,
+        text: sentence.replace(/\[S\d+\]/g, '').trim(),
+        sectionId: section.id,
+        sourceIds: citedSentenceIds,
+        verdict: answer?.factual === true ? answer.verdict : 'unsupported',
+        evidenceQuote: answer?.evidenceQuote ?? '',
+        reason: answer?.factual === true ? answer.reason : answer ? 'Non-factual classification exceeded the 30% section limit.' : 'Fact-checker omitted this sentence; treated as factual and unsupported.',
+      };
+      if (!citedSentenceIds.length) {
+        claim = { ...claim, verdict: 'unsupported', evidenceQuote: '', reason: 'Factual sentence has no citation.' };
+        claims.push(claim);
+        continue;
       }
+      if (!answer?.factual) {
+        claim = { ...claim, verdict: 'unsupported', evidenceQuote: '', reason: claim.reason || 'Sentence is factual and requires verification.' };
+        claims.push(claim);
+        continue;
+      }
+      const guardedCited = guardEvidence([claim], citedSources)[0];
+      if (guardedCited.verdict === 'unsupported' && guardedCited.reason === quoteGuardReason && answer.verdict !== 'unsupported') {
+        const retryPrompt = `${basePrompt}\n\nQuote-guard retry: return one exact source sentence copied from the supplied passage without bracketed citation markers. Do not paraphrase. If no exact sentence supports it, set verdict unsupported and evidenceQuote to an empty string.`;
+        const retry = await jsonCall<z.infer<typeof schema>>('factchecker', retryPrompt, JSON.stringify({ task: 'Repair the quote for this sentence only.', sentenceId, sentence, sourcePassages }), schema);
+        const retryAnswer = retry.sentences.find((candidate) => candidate.sentenceId === sentenceId) ?? retry.sentences[0];
+        if (retryAnswer) claim = { ...claim, verdict: retryAnswer.verdict, evidenceQuote: retryAnswer.evidenceQuote, reason: retryAnswer.reason };
+      }
+      const finalQuoteGuard = guardEvidence([claim], citedSources)[0];
+      if (finalQuoteGuard.verdict === 'unsupported') {
+        const matchesAnotherSource = state.sources.some((source) => !citedSentenceIds.includes(source.id) && quoteMatchesSource(claim.evidenceQuote, source.text));
+        claim = { ...finalQuoteGuard, reason: matchesAnotherSource ? 'citation points to the wrong source' : finalQuoteGuard.reason };
+        claims.push(claim);
+        continue;
+      }
+      const entailment = await jsonCall<z.infer<typeof entailmentSchema>>(
+        'factchecker',
+        'Decide whether the quote directly states or clearly implies the sentence. Reject comparisons, developer-needs claims, or statements not present in the quote. Return JSON exactly: {"entailed": true|false, "reason": "..."}.',
+        JSON.stringify({ sentence, quote: claim.evidenceQuote }),
+        entailmentSchema,
+        { temperature: 0 },
+      );
+      if (!entailment.entailed) claim = { ...claim, verdict: 'unsupported', reason: entailment.reason || 'The source quote does not entail this sentence.' };
       claims.push(claim);
     }
   }
-  const guarded = deduplicateClaims(guardEvidence(claims, state.sources));
+  const guarded = deduplicateClaims(claims);
   const failures = deduplicateClaims(guarded.filter((claim) => claim.verdict !== 'supported'));
   const revisionCount = failures.length ? state.revisionCount + 1 : state.revisionCount;
   const capReached = failures.length > 0 && state.revisionCount >= Number(process.env.MAX_REVISIONS ?? 2);
@@ -36,6 +83,13 @@ export async function factCheck(state: BlogState) {
     claims: guarded,
     revisionCount,
     reviewNotes: failures.map((claim) => `${claim.sectionId}: ${claim.text} — ${claim.reason}`),
-    unresolvedClaims: capReached ? failures.map((claim) => `${claim.text} — ${claim.reason}`) : [],
+    unresolvedClaims: capReached ? failures.map((claim) => `${claim.sectionId}: ${claim.text} — ${claim.reason}`) : [],
   };
+}
+function splitSectionSentences(markdown: string) {
+  return markdown.split(/\r?\n/).flatMap((line) => {
+    const trimmed = line.trim();
+    if (!trimmed || /^#{1,6}\s/.test(trimmed) || trimmed.startsWith('> **Unverified claim:**')) return [];
+    return trimmed.split(/(?<=[.!?])\s+/u).map((sentence) => sentence.trim()).filter(Boolean);
+  });
 }

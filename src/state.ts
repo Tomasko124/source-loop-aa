@@ -11,7 +11,7 @@ export type BlogState = {
   claims: Claim[]; reviewNotes: string[]; revisionCount: number; finalPost: string;
   seo: { title: string; metaDescription: string; slug: string; tags: string[] };
   approval: 'pending' | 'approved' | 'rejected'; runId: string; seedUnsupportedClaim: boolean;
-  unresolvedClaims: string[]; autoApprove: boolean; warnings: string[];
+  unresolvedClaims: string[]; autoApprove: boolean; warnings: string[]; expansionRounds: number; expansionComplete: boolean;
 };
 const lastValue = <T>(fallback: T) => ({ reducer: (_previous: T, next: T) => next, default: (): T => fallback });
 export const StateAnnotation = Annotation.Root({
@@ -32,4 +32,6 @@ export const StateAnnotation = Annotation.Root({
   unresolvedClaims: Annotation<string[]>(lastValue<string[]>([])),
   autoApprove: Annotation<boolean>(lastValue<boolean>(false)),
   warnings: Annotation<string[]>(lastValue<string[]>([])),
+  expansionRounds: Annotation<number>(lastValue<number>(0)),
+  expansionComplete: Annotation<boolean>(lastValue<boolean>(false)),
 });

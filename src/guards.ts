@@ -3,7 +3,21 @@ import type { BlogState, Claim, DraftSection, Source } from './state.js';
 export function normalizeForMatch(text: string): string {
   return text.normalize('NFKC').replace(/\[\s*(\d+|citation needed|update)\s*\]/gi, ' ').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 }
-function quoteFound(quote: string, sourceText: string): boolean {
+export function splitSentences(markdown: string): string[] {
+  return markdown.split(/\r?\n/).flatMap((line) => {
+    const trimmed = line.trim();
+    if (!trimmed || /^#{1,6}\s/.test(trimmed) || trimmed.startsWith('> **Unverified claim:**')) return [];
+    return trimmed.split(/(?<=[.!?])\s+/u).map((sentence) => sentence.trim()).filter(Boolean);
+  });
+}
+export function cleanEditorSection(text: string): string {
+  const lines = text.split(/\r?\n/);
+  const stop = lines.findIndex((line) => /^\s*---\s*$/.test(line) || /^(?:This revised|Here is|Here's|Note:)/i.test(line.trim()));
+  return (stop < 0 ? lines : lines.slice(0, stop))
+    .filter((line) => !line.trim().startsWith('> **Unverified claim:**') && !/^\s*#{1,6}\s/.test(line))
+    .join('\n').trim();
+}
+export function quoteMatchesSource(quote: string, sourceText: string): boolean {
   const source = normalizeForMatch(sourceText);
   const fragments = quote.split(/\.\.\.|…/).map(normalizeForMatch).filter((part) => part.length >= 25);
   if (quote.includes('...') || quote.includes('…')) {
@@ -23,7 +37,7 @@ export function guardEvidence(claims: Claim[], sources: Source[]): Claim[] {
   return claims.map((claim) => {
     if (!claim.sourceIds.length) return { ...claim, verdict: 'unsupported', reason: claim.reason || 'No citations provided.' };
     const cited = sources.filter((source) => claim.sourceIds.includes(source.id));
-    const valid = cited.some((source) => quoteFound(claim.evidenceQuote, source.text));
+    const valid = cited.some((source) => quoteMatchesSource(claim.evidenceQuote, source.text));
     return valid ? claim : { ...claim, verdict: 'unsupported', reason: 'Evidence quote was not found in the cited source.' };
   });
 }
@@ -95,5 +109,5 @@ export function assemblePost(state: BlogState): string {
     const source = state.sources.find((item) => item.id === id);
     return source ? `- [${source.id}] ${source.title} — ${source.url}` : `- [${id}]`;
   }).join('\n');
-  return `---\ntitle: ${yamlString(state.seo.title)}\ndescription: ${yamlString(state.seo.metaDescription)}\nslug: ${yamlString(state.seo.slug)}\ntags: [${state.seo.tags.map(yamlString).join(', ')}]\ndate: ${new Date().toISOString().slice(0, 10)}\n---\n\n# ${state.seo.title}\n\n${state.finalPost}\n\n## References\n\n${references}\n`;
+  return `---\ntitle: ${yamlString(state.seo.title)}\ndescription: ${yamlString(state.seo.metaDescription)}\nslug: ${yamlString(state.seo.slug)}\ntags: [${state.seo.tags.map(yamlString).join(', ')}]\ndate: ${new Date().toISOString().slice(0, 10)}\n---\n\n## ${state.seo.title}\n\n${state.finalPost}\n\n## References\n\n${references}\n`;
 }
