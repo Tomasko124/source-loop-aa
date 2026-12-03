@@ -32,7 +32,7 @@ async function main() {
       throw new Error(`Citation validation failed: ${citationErrors.join('; ')}`);
     }
     await saveState(outputDir, state);
-    console.log(`Title: ${state.seo.title}\nDescription: ${state.seo.metaDescription}\nWord count: ${wordCount(state.finalPost)}\nUnresolved claims:\n${state.unresolvedClaims.length ? state.unresolvedClaims.map((claim) => `- ${claim}`).join('\n') : '- none'}\nWarnings:\n${state.warnings.length ? state.warnings.map((warning) => `- ${warning}`).join('\n') : '- none'}\nPost path: ${outputDir}/post.md`);
+    console.log(`Title: ${state.seo.title}\nDescription: ${state.seo.metaDescription}\nWord count: ${wordCount(state.finalPost)}\nUnresolved claims:\n${state.unresolvedClaims.length ? state.unresolvedClaims.map((claim) => `- ${claim}`).join('\n') : '- none'}\nRemoved sentences:\n${state.removedClaims.length ? state.removedClaims.map((claim) => `- ${claim.sentence} — ${claim.reason}`).join('\n') : '- none'}\nWarnings:\n${state.warnings.length ? state.warnings.map((warning) => `- ${warning}`).join('\n') : '- none'}\nPost path: ${outputDir}/post.md`);
     if (!autoApprove && !stdin.isTTY) {
       console.error('No interactive input; rerun with --auto-approve or in a terminal.');
       throw new Error('Approval requires an interactive terminal.');

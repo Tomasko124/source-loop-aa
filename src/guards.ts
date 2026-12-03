@@ -1,11 +1,13 @@
 import type { BlogState, Claim, DraftSection, Source } from './state.js';
 
 export function normalizeForMatch(text: string): string {
-  return text.normalize('NFKC').replace(/\[\s*(\d+|citation needed|update)\s*\]/gi, ' ').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  return text.normalize('NFKC').replace(/\[\s*(?:S\d+(?:\s*[, ]\s*S\d+)*|\d+|citation needed|update)\s*\]/gi, ' ').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 }
 export function parseCitations(sentence: string): Set<string> {
   const ids = new Set<string>();
-  for (const match of sentence.matchAll(/\[\s*(S\d+(?:\s*[, ]\s*S\d+)*)\s*\]/gi)) for (const id of match[1].matchAll(/S\d+/gi)) ids.add(id[0].toUpperCase());
+  for (const match of sentence.matchAll(/\[\s*(S\d+(?:\s*[, ]\s*S\d+)*)\s*\]/gi)) {
+    for (const id of match[1].matchAll(/S\d+/gi)) ids.add(id[0].toUpperCase());
+  }
   return ids;
 }
 export const citations = (text: string) => [...parseCitations(text)];
@@ -13,14 +15,30 @@ export function splitSentences(markdown: string): string[] {
   return markdown.split(/\r?\n/).flatMap((line) => {
     const trimmed = line.trim().replace(/\s+([.!?])/g, '$1');
     if (!trimmed || /^#{1,6}\s/.test(trimmed) || trimmed.startsWith('> **Unverified claim:**')) return [];
-    const parts = trimmed.split(/(?<=[.!?])\s+(?![^\[]*\])/u);
     const result: string[] = [];
-    for (const part of parts) {
-      const normalized = part.trim();
-      if (/^\[(?:\s*S\d+(?:\s*[, ]\s*S\d+)*\s*)\]$/i.test(normalized) && result.length) result[result.length - 1] += ` ${normalized}`;
-      else if (normalized) result.push(normalized);
+    let start = 0;
+    let bracketDepth = 0;
+    for (let index = 0; index < trimmed.length; index += 1) {
+      if (trimmed[index] === '[') { bracketDepth += 1; continue; }
+      if (trimmed[index] === ']') { bracketDepth = Math.max(0, bracketDepth - 1); continue; }
+      if (bracketDepth || !'.!?'.includes(trimmed[index])) continue;
+      let end = index + 1;
+      while (/\s/.test(trimmed[end] ?? '')) end += 1;
+      while (trimmed[end] === '[') {
+        const close = trimmed.indexOf(']', end + 1);
+        if (close < 0 || !/^\[\s*S\d+(?:\s*[, ]\s*S\d+)*\s*\]$/i.test(trimmed.slice(end, close + 1))) break;
+        end = close + 1;
+        while (/\s/.test(trimmed[end] ?? '')) end += 1;
+      }
+      if (end < trimmed.length && end > index + 1) {
+        const sentence = trimmed.slice(start, end).trim();
+        if (sentence) result.push(sentence);
+        start = end;
+        index = end - 1;
+      }
     }
-    if (result.length > 1 && /^\[(?:\s*S\d+(?:\s*[, ]\s*S\d+)*\s*)\]$/i.test(result[result.length - 1])) result[result.length - 2] += ` ${result.pop()}`;
+    const tail = trimmed.slice(start).trim();
+    if (tail) result.push(tail);
     return result;
   });
 }

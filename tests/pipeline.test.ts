@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import path from 'node:path';
 import { buildGraph } from '../src/graph.js';
 import { edit } from '../src/agents/editor.js';
-import { expandDraft } from '../src/agents/writer.js';
+import { expandDraft, findCrossSectionDuplicates, prepareDraft } from '../src/agents/writer.js';
+import { removeUnsupportedAtCap, verifyEditedSections } from '../src/agents/removal.js';
 import { factCheck } from '../src/agents/factchecker.js';
 import { requestApproval } from '../src/approval.js';
-import { assemblePost, citations, deduplicateClaims, guardEvidence, markUnresolved, normalizeForMatch, sanitizeSlug, validateCitations, validateSeo } from '../src/guards.js';
+import { assemblePost, citations, deduplicateClaims, guardEvidence, markUnresolved, normalizeForMatch, parseCitations, sanitizeSlug, splitSentences, validateCitations, validateSeo } from '../src/guards.js';
 import { chunkText, loadCorpus, selectChunks } from '../src/retrieval.js';
 import { LocalTrace } from '../src/trace.js';
 import type { BlogState, Claim, DraftSection, Source } from '../src/state.js';
@@ -32,8 +33,8 @@ function configureFakeModels() {
       return { markdown: 'The sample project tests verify a sample claim [S1].' };
     }
     if (role === 'factchecker') {
-      const input = JSON.parse(user) as { sentence?: string; sectionId?: string; sentences?: { sentenceId: string; text: string }[] };
-      if (input.sentence && 'quote' in input) return { entailed: true, reason: 'The sample fixture directly states the sentence.' };
+      const input = JSON.parse(user) as { claimSentence?: string; sectionId?: string; sentences?: { sentenceId: string; text: string }[] };
+      if (input.claimSentence) return { entailed: true, reason: 'The sample fixture directly states the sentence.' };
       const fail = mocks.failFirst && mocks.checkerCalls === 1 && input.sectionId === 's2';
       mocks.checkerCalls += 1;
       const sentence = input.sentences![0];
@@ -119,6 +120,32 @@ describe('offline pipeline', () => {
     ]);
   });
 
+  it('parses multi-id and adjacent citations and keeps trailing citations with their sentence', () => {
+    expect([...parseCitations('[S1, S2] [S1,S2] [S1, S2, S3] [S1][S2]')]).toEqual(['S1', 'S2', 'S3']);
+    expect(splitSentences('First data. [S1, S2] Second data [S2].')).toEqual(['First data. [S1, S2]', 'Second data [S2].']);
+    expect(splitSentences('data . [S1]')).toEqual(['data. [S1]']);
+  });
+
+  it('accepts multi-id citation forms during sentence-level checks', async () => {
+    const state = baseState();
+    state.sources = [fixtureSource, { ...fixtureSource, id: 'S2' }, { ...fixtureSource, id: 'S3' }];
+    state.draft.sections = [{ id: 's1', heading: 'Facts', markdown: [
+      'The sample project tests verify a sample claim Alpha [S1, S2].',
+      'The sample project tests verify a sample claim Beta [S1,S2].',
+      'The sample project tests verify a sample claim Gamma [S1, S2, S3].',
+      'The sample project tests verify a sample claim Delta [S1][S2].',
+    ].join(' ')}];
+    mocks.jsonCall.mockImplementation(async (role: string, _prompt: string, user: string) => {
+      if (role !== 'factchecker') throw new Error(`Unexpected role ${role}`);
+      const input = JSON.parse(user) as { claimSentence?: string; sentences?: { sentenceId: string; text: string }[] };
+      if (input.claimSentence) return { entailed: true, reason: 'Directly stated in the fake source.' };
+      return { sentences: input.sentences!.map((sentence) => ({ ...sentence, factual: true, verdict: 'supported', sourceIds: ['S1', 'S2', 'S3'], evidenceQuote: evidence, reason: 'Quoted from the fixture.' })) };
+    });
+    const result = await factCheck(state);
+    expect(result.claims).toHaveLength(4);
+    expect(result.claims.every((claim) => claim.verdict === 'supported')).toBe(true);
+  });
+
   it('normalizes citation markers, spacing, curly punctuation, and case in quotes', () => {
     const source: Source = { ...fixtureSource, text: 'The [1] QUICK “brown” fox [citation needed] jumps over the lazy dog with remarkable speed.' };
     const claim: Claim = { id: 'c1', text: 'The fox jumps.', sourceIds: ['S1'], verdict: 'supported', evidenceQuote: 'the   quick “BROWN” fox jumps over the lazy dog with remarkable speed', reason: '', sectionId: 's1' };
@@ -143,6 +170,37 @@ describe('offline pipeline', () => {
     expect(deduplicateClaims(claims).map((claim) => claim.id)).toEqual(['a', 'c']);
   });
 
+  it('rewrites cross-section duplicates once and deletes remaining repeated sentences', async () => {
+    const state = baseState();
+    state.brief = { audience: 'test', tone: 'plain', minWords: 1, maxWords: 500 };
+    state.outline.sections = state.outline.sections.slice(0, 2);
+    state.draft.sections = [
+      { id: 's1', heading: 'First', markdown: 'A repeated sample sentence appears here [S1].' },
+      { id: 's2', heading: 'Second', markdown: 'A repeated sample sentence appears here [S1].' },
+    ];
+    expect(findCrossSectionDuplicates(state.draft.sections)).toHaveLength(1);
+    mocks.jsonCall.mockImplementation(async (role: string, _prompt: string, user: string) => {
+      if (role === 'writer') {
+        mocks.writerUsers.push(user);
+        return { markdown: 'A distinct rewritten sentence stays here with enough words [S1].' };
+      }
+      throw new Error(`Unexpected role ${role}`);
+    });
+    const prepared = await prepareDraft(state);
+    expect(findCrossSectionDuplicates(prepared.draft.sections)).toHaveLength(0);
+    expect(mocks.writerUsers.some((user) => user.includes('Do not repeat these sentences'))).toBe(true);
+  });
+
+  it('deletes unsupported sentences at the cap and records their reason', async () => {
+    const state = baseState();
+    const sentence = 'Unsupported fixture claim [S1].';
+    state.claims = [{ id: 'c1', text: 'Unsupported fixture claim.', sourceIds: ['S1'], verdict: 'unsupported', evidenceQuote: '', reason: 'No source support.', sectionId: 's1' }];
+    state.draft.sections = [{ id: 's1', heading: 'Facts', markdown: `${sentence} ${Array(65).fill('safe').join(' ')}.` }];
+    const output = await removeUnsupportedAtCap(state);
+    expect(output.draft.sections[0].markdown).not.toContain('Unsupported fixture claim');
+    expect(output.removedClaims).toEqual([{ sectionId: 's1', sentence: 'Unsupported fixture claim.', reason: 'No source support.' }]);
+  });
+
   it('replaces unresolved reporting with only the final fact-check pass', async () => {
     const state = baseState();
     state.unresolvedClaims = ['stale earlier concern'];
@@ -156,6 +214,24 @@ describe('offline pipeline', () => {
     await expect(requestApproval(ask, [], [])).resolves.toEqual({ decision: 'approve', feedback: '' });
     expect(ask).toHaveBeenCalledTimes(2);
     expect(ask.mock.calls[1][0]).toContain('Please enter approve');
+  });
+
+  it('reverts an edited section when final sentence verification finds a new failure', async () => {
+    const state = baseState();
+    const before = `${Array(249).fill('safe').join(' ')} [S1].`;
+    const candidate = `Uncited new fact. ${Array(247).fill('newword').join(' ')}.`;
+    state.brief = { audience: 'test', tone: 'plain', minWords: 1, maxWords: 500 };
+    state.draft.sections = [{ id: 's1', heading: 'Verified', markdown: before }];
+    mocks.textCall.mockResolvedValue(candidate);
+    const edited = await edit(state);
+    mocks.jsonCall.mockImplementation(async (role: string, _prompt: string, user: string) => {
+      if (role !== 'factchecker') throw new Error(`Unexpected role ${role}`);
+      const input = JSON.parse(user) as { sentences: { sentenceId: string; text: string }[] };
+      return { sentences: input.sentences.map((sentence) => ({ ...sentence, factual: true, verdict: 'unsupported', sourceIds: [], evidenceQuote: '', reason: 'No citation.' })) };
+    });
+    const verified = await verifyEditedSections({ ...state, ...edited });
+    expect('finalPost' in verified && verified.finalPost?.includes(before)).toBe(true);
+    expect('warnings' in verified && verified.warnings?.[0]?.includes('restored pre-edit text')).toBe(true);
   });
 
   it('cleans editor commentary and model-created unverified markers, then uses only code markers', async () => {
@@ -179,7 +255,7 @@ describe('offline pipeline', () => {
     expect(marked.finalPost).not.toContain('fabricated by editor');
   });
 
-  it('expands only while below minimum and stops after two rounds', async () => {
+  it('expands short sections no more than twice each', async () => {
     const state = baseState();
     state.brief = { audience: 'test', tone: 'plain', minWords: 100, maxWords: 140 };
     state.draft.sections = [
@@ -189,6 +265,24 @@ describe('offline pipeline', () => {
     const output = await expandDraft(state);
     expect(output.expansionRounds).toBe(2);
     expect(output.expansionComplete).toBe(true);
+    expect(mocks.writerUsers).toHaveLength(4);
+  });
+
+  it('trims an overlong section after two Writer attempts without deleting its first sentence', async () => {
+    const state = baseState();
+    state.brief = { audience: 'test', tone: 'plain', minWords: 85, maxWords: 115 };
+    state.outline.sections = [{ id: 's1', heading: 'Long', goal: '', keyClaims: [], sourceIds: ['S1'] }];
+    state.draft.sections = [{ id: 's1', heading: 'Long', markdown: `${Array(150).fill('initial').join(' ')}.` }];
+    const first = `${Array(110).fill('anchor').join(' ')}.`;
+    const candidate = `${first} ${Array(20).fill('extra').join(' ')}.`;
+    mocks.jsonCall.mockImplementation(async (role: string, _prompt: string, user: string) => {
+      if (role !== 'writer') throw new Error(`Unexpected role ${role}`);
+      mocks.writerUsers.push(user);
+      return { markdown: candidate };
+    });
+    const output = await prepareDraft(state);
+    expect(output.draft.sections[0].markdown).toContain(first);
+    expect(output.draft.sections[0].markdown).not.toContain('extra');
     expect(mocks.writerUsers).toHaveLength(2);
   });
 
@@ -208,15 +302,20 @@ describe('offline pipeline', () => {
   it('marks a source quote as unsupported when entailment fails', async () => {
     const state = baseState();
     state.draft.sections = [{ id: 's1', heading: 'Claims', markdown: 'Developers need this approach to be faster [S1].' }];
+    const entailmentInputs: { claimSentence?: string; matchedSourceQuote?: string; neighbouringSourceSentences?: string }[] = [];
     mocks.jsonCall.mockImplementation(async (role: string, _prompt: string, user: string) => {
       if (role !== 'factchecker') throw new Error('Unexpected role');
-      const input = JSON.parse(user) as { sentence?: string; quote?: string; sentences?: { sentenceId: string; text: string }[] };
-      if (input.quote) return { entailed: false, reason: 'The quote says nothing about developer needs or speed.' };
+      const input = JSON.parse(user) as { claimSentence?: string; matchedSourceQuote?: string; neighbouringSourceSentences?: string; sentences?: { sentenceId: string; text: string }[] };
+      if (input.claimSentence) { entailmentInputs.push(input); return { entailed: false, reason: 'The quote says nothing about developer needs or speed.' }; }
       return { sentences: input.sentences!.map((sentence) => ({ ...sentence, factual: true, verdict: 'supported', sourceIds: ['S1'], evidenceQuote: evidence, reason: 'Quote was found.' })) };
     });
     const output = await factCheck(state);
     expect(output.claims[0].verdict).toBe('unsupported');
     expect(output.claims[0].reason).toContain('developer needs');
+    expect(entailmentInputs[0].claimSentence).toBe('Developers need this approach to be faster [S1].');
+    expect(entailmentInputs[0].matchedSourceQuote).toBe(evidence);
+    expect(entailmentInputs[0].neighbouringSourceSentences).toContain('This is fabricated fixture text');
+    expect(entailmentInputs[0].neighbouringSourceSentences).toContain('from this sample passage.');
   });
 
   it('flags a quote found only in a different source as a wrong-source citation', async () => {

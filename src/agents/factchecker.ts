@@ -33,7 +33,7 @@ export async function factCheck(state: BlogState) {
       const citedSentenceIds = citationIds(sentence);
       let claim: Claim = {
         id: sentenceId,
-        text: sentence.replace(/\[S\d+\]/g, '').trim(),
+        text: sentence.replace(/\[\s*S\d+(?:\s*[, ]\s*S\d+)*\s*\]/gi, '').trim().replace(/\s+([.!?])/g, '$1'),
         sectionId: section.id,
         sourceIds: citedSentenceIds,
         verdict: answer?.factual === true ? answer.verdict : 'unsupported',

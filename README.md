@@ -8,12 +8,14 @@ A local-first TypeScript CLI that turns a topic into a researched Markdown artic
 graph TD
   R[researcher_agent: BM25 passages] --> O[outliner_agent: 4-6 sections]
   O --> W[writer_agent: one section per call]
-  W --> F[factchecker_agent: sentence verification]
+  W --> D[draft_quality_agent: cross-section deduplication and length control]
+  D --> F[factchecker_agent: sentence verification]
   F -->|unsupported and revisions remain| W
-  F -->|supported; article short| X[expansion_agent: up to two Writer rounds]
-  X --> F
-  F -->|supported or cap reached| E[editor_agent: one call per section]
-  E --> S[seo_agent]
+  F -->|revision cap reached| U[removal_agent: remove or mark unsupported sentences]
+  F -->|supported| E[editor_agent: one call per section]
+  U --> E
+  E --> V[verify_editor_agent: recheck changed sentences]
+  V --> S[seo_agent]
   S --> A{readline approval after graph}
   A -->|approve| P[output/<slug>/post.md]
   A -->|reject| Q[state.json only]
@@ -54,15 +56,15 @@ Add `--auto-approve` for non-interactive publishing. Without it, SourceLoop asks
 
 ## Sentence verification and citation safeguards
 
-The Fact-checker classifies each code-split sentence as factual or non-factual and returns a verdict for each. At most 30% of sentences in a section may be non-factual; additional non-factual classifications are treated as factual. A factual sentence without an inline `[S#]` citation is unsupported. For a cited sentence, the Fact-checker must quote one exact source sentence from that same cited source. Quotes are normalized with Unicode NFKC, bracketed numbered/citation-needed/update markers removed, lowercase conversion, and removal of punctuation and spaces. A non-ellipsis quote must normalize to at least 30 characters. Ellipsis quotes are checked as ordered fragments of at least 25 normalized characters each. A matching quote triggers a second, temperature-zero entailment check that sees only the sentence and quote. If the quote exists only in another source, the sentence is marked unsupported as a wrong-source citation. A quote-guard-only mismatch receives one exact-quote retry before a section goes back to the Writer.
+The Fact-checker classifies each code-split sentence as factual or non-factual and returns a verdict for each. At most 30% of sentences in a section may be non-factual; additional non-factual classifications are treated as factual. A factual sentence without an inline citation is unsupported. Citation parsing handles comma/space-separated source IDs in a single bracket and adjacent bracket groups. Sentence splitting keeps citations on either side of the final period with their sentence and cleans spaces before punctuation. For a cited sentence, the Fact-checker must quote one exact source sentence from that same cited source. Quotes are normalized with Unicode NFKC, bracketed citation/numbered/update markers removed, lowercase conversion, and removal of punctuation and spaces. A non-ellipsis quote must normalize to at least 30 characters. Ellipsis quotes are checked as ordered fragments of at least 25 normalized characters each. A matching quote triggers a second, temperature-zero entailment check with the claim sentence, matched quote, and the neighboring source sentences; it decides whether the claim is directly stated or clearly implied. If the quote exists only in another source, the sentence is marked unsupported as a wrong-source citation. A quote-guard-only mismatch receives one exact-quote retry.
 
-Claims are deduplicated by normalized sentence text within their section. Unresolved claims are computed from the final fact-check pass only. After the configured revision cap, unresolved claims are visibly inserted at the top of their sections by code.
+Before fact-checking, code asks the Writer once to rewrite later sections containing normalized sentence duplicates, then deletes remaining duplicates while keeping the first occurrence. Length control then targets `(minWords + maxWords) / 2 / number of sections`, using a +/-15% band; Writer adjustments and code trimming happen before the sentence-level verification loop. Failed claims are deduplicated by normalized sentence text. After the revision cap, each still-unsupported sentence is removed and recorded with its reason in `removedClaims`; if removal would leave its section under 60 words, the sentence is retained with a code-generated unverified marker. The report and approval prompt show the removed-sentence details/count.
 
 ## Expansion and editing
 
-Before editing, if the draft is below `minWords`, an expansion step asks the Writer for up to two rounds, each expanding only the currently shortest section using its selected source passages. The target is `(minWords + maxWords) / 2 / number of sections`. Expansions return to the Fact-checker before editing. The Writer is instructed to cite every factual sentence, avoid advice and unsupported generalizations, and describe RAG exactly as the passages do.
+After writing, cross-section duplicate rewriting and per-section length control run before the first fact-check. Short sections are expanded and long sections shortened using only their section passages; Writer requests are limited, and code trims trailing sentences if shortening still misses the band (never deleting the first sentence). The total draft is checked against the requested range and the best version is kept with a warning if it still misses. The Fact-checker then checks sentence-level citations, quote matches, and entailment, looping through Writer revisions as needed.
 
-The Editor makes one LLM call per section and returns only that section body. Code assembles all headings as `##`, removes any model-added unverified markers, and strips trailing separators or commentary. The Editor is asked to keep each section within +/-15% of its target; code retains a candidate only if it meets that band, preserves citations, and does not shrink the article below `minWords`. Code inserts `> **Unverified claim:** <claim> (<reason>)` only for unresolved claims after the final fact-check pass. If the finished post is still outside its requested range, the best available version is kept with a warning shown at approval and saved in state/trace.
+The Editor makes one LLM call per section and returns only that section body. Code assembles all headings as `##`, removes model-added unverified markers, and strips trailing separators or commentary. The Editor must preserve existing citations; candidate text with new citations is rejected. After editing, only changed sentences receive final citation, quote, and entailment checks. If an edited section introduces a failure, code restores that section's pre-edit text and adds a warning. Retained unresolved sentences keep their code-generated `> **Unverified claim:** <claim> (<reason>)` marker. Any finished post still outside its requested range is kept with a warning shown at approval and saved in state/trace.
 
 ## Output and observability
 
