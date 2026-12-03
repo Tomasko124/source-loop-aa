@@ -30,7 +30,8 @@ function configureFakeModels() {
     if (role === 'outliner') return baseState().outline;
     if (role === 'writer') {
       mocks.writerUsers.push(user);
-      return { markdown: 'The sample project tests verify a sample claim [S1].' };
+      const input = JSON.parse(user) as { outline?: { id: string } };
+      return { markdown: `The sample project tests verify a sample claim in ${input.outline?.id} [S1].` };
     }
     if (role === 'factchecker') {
       const input = JSON.parse(user) as { claimSentence?: string; sectionId?: string; sentences?: { sentenceId: string; text: string }[] };
@@ -75,7 +76,9 @@ describe('offline pipeline', () => {
 
   it('loops on a failed claim and rewrites only the flagged section', async () => {
     mocks.failFirst = true;
-    const output = await buildGraph(fakeTrace()).invoke(baseState() as never) as unknown as BlogState;
+    const state = baseState();
+    state.brief = { audience: 'test readers', tone: 'plain', minWords: 1, maxWords: 80 };
+    const output = await buildGraph(fakeTrace()).invoke(state as never) as unknown as BlogState;
     expect(output.revisionCount).toBe(1);
     expect(mocks.writerUsers).toHaveLength(5);
     const revisionRequests = mocks.writerUsers.slice(4).map((value) => JSON.parse(value) as { outline: { id: string } });
@@ -91,6 +94,11 @@ describe('offline pipeline', () => {
     expect(result.sections[0].markdown).toContain('> **Unverified claim:** Unverified fixture statement (No matching evidence.)');
     expect(result.unresolved).toContain('Unverified fixture statement — No matching evidence.');
     const state = baseState(); state.revisionCount = 1; state.claims = [claim]; state.draft.sections = sections;
+    const removal = await removeUnsupportedAtCap(state);
+    expect(removal.draft.sections[0].markdown).toContain('> **Unverified claim:** Unverified fixture statement (No matching evidence.)');
+    state.draft = removal.draft;
+    state.unresolvedClaims = removal.unresolvedClaims;
+    state.removedClaims = removal.removedClaims;
     mocks.textCall.mockResolvedValue('## Heading s1\\n\\nDraft body [S1].');
     const edited = await edit(state);
     expect(edited.finalPost).toContain('> **Unverified claim:** Unverified fixture statement (No matching evidence.)');
@@ -161,13 +169,13 @@ describe('offline pipeline', () => {
     expect(guardEvidence([absent, ellipsis, reversed], [source]).map((claim) => claim.verdict)).toEqual(['unsupported', 'supported', 'unsupported']);
   });
 
-  it('deduplicates claim text within a section while keeping different sections', () => {
+  it('deduplicates claims by normalized text across sections', () => {
     const claims: Claim[] = [
       { id: 'a', text: 'A repeated claim!', sourceIds: [], verdict: 'unsupported', evidenceQuote: '', reason: '', sectionId: 's1' },
       { id: 'b', text: 'a repeated claim', sourceIds: [], verdict: 'unsupported', evidenceQuote: '', reason: '', sectionId: 's1' },
       { id: 'c', text: 'A repeated claim', sourceIds: [], verdict: 'unsupported', evidenceQuote: '', reason: '', sectionId: 's2' },
     ];
-    expect(deduplicateClaims(claims).map((claim) => claim.id)).toEqual(['a', 'c']);
+    expect(deduplicateClaims(claims).map((claim) => claim.id)).toEqual(['a']);
   });
 
   it('rewrites cross-section duplicates once and deletes remaining repeated sentences', async () => {
@@ -198,6 +206,7 @@ describe('offline pipeline', () => {
     state.draft.sections = [{ id: 's1', heading: 'Facts', markdown: `${sentence} ${Array(65).fill('safe').join(' ')}.` }];
     const output = await removeUnsupportedAtCap(state);
     expect(output.draft.sections[0].markdown).not.toContain('Unsupported fixture claim');
+    expect(output.draft.sections[0].markdown).not.toContain('Unverified claim');
     expect(output.removedClaims).toEqual([{ sectionId: 's1', sentence: 'Unsupported fixture claim.', reason: 'No source support.' }]);
   });
 
@@ -249,6 +258,12 @@ describe('offline pipeline', () => {
 
     state.revisionCount = 2;
     state.claims = [{ id: 'c1', text: 'Unresolved test claim.', sourceIds: [], verdict: 'unsupported', evidenceQuote: '', reason: 'No support.', sectionId: 's1' }];
+    state.draft.sections = [{ id: 's1', heading: 'Only section', markdown: 'Unresolved test claim. A short supporting section.' }];
+    const removal = await removeUnsupportedAtCap(state);
+    expect(removal.draft.sections[0].markdown).toContain('> **Unverified claim:** Unresolved test claim. (No support.)');
+    state.draft = removal.draft;
+    state.unresolvedClaims = removal.unresolvedClaims;
+    state.removedClaims = removal.removedClaims;
     mocks.textCall.mockResolvedValue(body);
     const marked = await edit(state);
     expect(marked.finalPost).toContain('> **Unverified claim:** Unresolved test claim. (No support.)');
