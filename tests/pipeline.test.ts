@@ -113,7 +113,10 @@ describe('offline pipeline', () => {
     mocks.textCall.mockResolvedValue('Short safe text [S1]. New unsupported citation [S2].');
     const output = await edit(state);
     expect(citations(output.finalPost)).toEqual(['S1']);
-    expect(output.warnings).toHaveLength(1);
+    expect(output.warnings).toEqual([
+      'Final word count 6 is outside requested range 100-120 after expansion and editing.',
+      'Section "Heading s1" has 4 words outside its 93-127 target band.',
+    ]);
   });
 
   it('normalizes citation markers, spacing, curly punctuation, and case in quotes', () => {
