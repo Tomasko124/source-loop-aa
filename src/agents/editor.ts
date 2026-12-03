@@ -1,5 +1,5 @@
 import { textCall } from '../llm.js';
-import { citations, cleanEditorSection, markUnresolved, restoreUnverifiedMarkers, wordCount } from '../guards.js';
+import { citations, cleanEditorSection, markUnresolved, restoreUnverifiedMarkers, splitSentences, wordCount } from '../guards.js';
 import { loadPrompt } from '../prompts.js';
 import type { BlogState, DraftSection } from '../state.js';
 export async function edit(state: BlogState) {
@@ -29,8 +29,7 @@ export async function edit(state: BlogState) {
     if (safeCitations && staysInBand && staysAtMinimum) editedSections[index] = { ...section, markdown: cleaned };
   }
   let body = editedSections.map((section) => `## ${section.heading}\n\n${section.markdown}`).join('\n\n');
-  const atCap = state.revisionCount >= Number(process.env.MAX_REVISIONS ?? 2) && state.claims.some((claim) => claim.verdict !== 'supported');
-  const marked = atCap ? markUnresolved(editedSections, state.claims) : { sections: editedSections, unresolved: [] as string[] };
+  const marked = { sections: editedSections, unresolved: state.unresolvedClaims };
   body = marked.sections.map((section) => `## ${section.heading}\n\n${section.markdown}`).join('\n\n');
   body = restoreUnverifiedMarkers(body, marked.sections);
   const finalCount = wordCount(body);
@@ -42,5 +41,5 @@ export async function edit(state: BlogState) {
     if (count < sectionMin || count > sectionMax) warnings.push(`Section "${section.heading}" has ${count} words outside its ${sectionMin}-${sectionMax} target band.`);
   }
   if (citations(body).some((id) => !originalCitations.includes(id))) throw new Error('Editor introduced a new citation');
-  return { finalPost: body, unresolvedClaims: marked.unresolved, warnings };
+  return { finalPost: body, unresolvedClaims: marked.unresolved, warnings, editorBaseline: state.draft.sections, editedDraft: { sections: editedSections } };
 }

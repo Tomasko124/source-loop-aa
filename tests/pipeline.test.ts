@@ -20,7 +20,7 @@ const baseState = (): BlogState => ({
   sources: [fixtureSource], researchNotes: [{ sourceId: 'S1', fact: 'Test-only sample claim.' }],
   outline: { sections: ['s1', 's2', 's3', 's4'].map((id) => ({ id, heading: `Heading ${id}`, goal: 'Explain a test point', keyClaims: ['The sample project tests verify a sample claim'], sourceIds: ['S1'] })) },
   draft: { sections: [] }, claims: [], reviewNotes: [], revisionCount: 0, finalPost: '',
-  seo: { title: '', metaDescription: '', slug: '', tags: [] }, approval: 'pending', runId: 'unit-test', seedUnsupportedClaim: false, unresolvedClaims: [], autoApprove: true, warnings: [], expansionRounds: 0, expansionComplete: false,
+  seo: { title: '', metaDescription: '', slug: '', tags: [] }, approval: 'pending', runId: 'unit-test', seedUnsupportedClaim: false, unresolvedClaims: [], autoApprove: true, warnings: [], expansionRounds: 0, expansionComplete: false, removedClaims: [], editorBaseline: [], editedDraft: { sections: [] },
 });
 function configureFakeModels() {
   mocks.checkerCalls = 0; mocks.writerUsers = []; mocks.failFirst = false;

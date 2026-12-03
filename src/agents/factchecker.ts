@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { jsonCall } from '../llm.js';
-import { deduplicateClaims, guardEvidence, quoteMatchesSource } from '../guards.js';
+import { deduplicateClaims, guardEvidence, parseCitations, quoteMatchesSource, splitSentences } from '../guards.js';
 import { loadPrompt } from '../prompts.js';
 import { selectChunks } from '../retrieval.js';
 import type { BlogState, Claim } from '../state.js';
 const schema = z.object({ sentences: z.array(z.object({ sentenceId: z.string(), text: z.string(), factual: z.boolean(), verdict: z.enum(['supported', 'partially_supported', 'unsupported']), sourceIds: z.array(z.string()), evidenceQuote: z.string(), reason: z.string() })) });
 const entailmentSchema = z.object({ entailed: z.boolean(), reason: z.string() });
 const quoteGuardReason = 'Evidence quote was not found in the cited source.';
-const citationIds = (sentence: string) => [...new Set([...sentence.matchAll(/\[(S\d+)\]/g)].map((match) => match[1]))];
+const citationIds = (sentence: string) => [...parseCitations(sentence)];
 
 export async function factCheck(state: BlogState) {
   const claims: Claim[] = [];
@@ -64,10 +64,14 @@ export async function factCheck(state: BlogState) {
         claims.push(claim);
         continue;
       }
+      const matchedSource = citedSources.find((source) => quoteMatchesSource(claim.evidenceQuote, source.text));
+      const sourceSentences = matchedSource ? splitSentences(matchedSource.text) : [];
+      const quoteIndex = sourceSentences.findIndex((sourceSentence) => quoteMatchesSource(claim.evidenceQuote, sourceSentence));
+      const surroundingPassage = sourceSentences.slice(Math.max(0, quoteIndex - 1), quoteIndex + 2).join(' ');
       const entailment = await jsonCall<z.infer<typeof entailmentSchema>>(
         'factchecker',
-        'Decide whether the quote directly states or clearly implies the sentence. Reject comparisons, developer-needs claims, or statements not present in the quote. Return JSON exactly: {"entailed": true|false, "reason": "..."}.',
-        JSON.stringify({ sentence, quote: claim.evidenceQuote }),
+        'Decide whether the claim sentence is directly stated or clearly implied by the supplied passage. Return JSON exactly: {"entailed": true|false, "reason": "..."}.',
+        JSON.stringify({ claimSentence: sentence, matchedSourceQuote: claim.evidenceQuote, neighbouringSourceSentences: surroundingPassage }),
         entailmentSchema,
         { temperature: 0 },
       );
@@ -87,9 +91,5 @@ export async function factCheck(state: BlogState) {
   };
 }
 function splitSectionSentences(markdown: string) {
-  return markdown.split(/\r?\n/).flatMap((line) => {
-    const trimmed = line.trim();
-    if (!trimmed || /^#{1,6}\s/.test(trimmed) || trimmed.startsWith('> **Unverified claim:**')) return [];
-    return trimmed.split(/(?<=[.!?])\s+/u).map((sentence) => sentence.trim()).filter(Boolean);
-  });
+  return splitSentences(markdown);
 }
