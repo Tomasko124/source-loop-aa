@@ -44,12 +44,12 @@ function configureFakeModels() {
       return { markdown: sections[input.outline?.id ?? 's1'] };
     }
     if (role === 'factchecker') {
-      const input = JSON.parse(user) as { claimSentence?: string; sectionId?: string; sentences?: { sentenceId: string; text: string }[] };
+      const input = JSON.parse(user) as { claimSentence?: string; sentenceId?: string; sentence?: string; sectionId?: string; sentences?: { sentenceId: string; text: string }[] };
       if (input.claimSentence) return { entailed: true, reason: 'The sample fixture directly states the sentence.' };
+      if (!input.sentences) return { sentences: [{ sentenceId: input.sentenceId!, text: input.sentence!, factual: true, sourceIds: ['S1'], verdict: 'supported', evidenceQuote: evidence, reason: 'Quote repaired from the test fixture.' }] };
       const fail = mocks.failFirst && mocks.checkerCalls === 1 && input.sectionId === 's2';
       mocks.checkerCalls += 1;
-      const sentence = input.sentences![0];
-      return { sentences: [{ sentenceId: sentence.sentenceId, text: sentence.text, factual: true, sourceIds: ['S1'], verdict: fail ? 'unsupported' : 'supported', evidenceQuote: fail ? 'not present in source' : evidence, reason: fail ? 'Fixture failure for loop test.' : 'The quote matches the test fixture.' }] };
+      return { sentences: input.sentences.map((sentence, index) => ({ sentenceId: sentence.sentenceId, text: sentence.text, factual: true, sourceIds: ['S1'], verdict: fail && index === 0 ? 'unsupported' : 'supported', evidenceQuote: fail && index === 0 ? 'not present in source' : evidence, reason: fail && index === 0 ? 'Fixture failure for loop test.' : 'The quote matches the test fixture.' })) };
     }
     if (role === 'seo') return { title: 'Test Topic Guide', metaDescription: 'A test-only sample description.', slug: 'test-topic-guide', tags: ['test', 'fixture', 'sample', 'research', 'writing'] };
     throw new Error(`Unexpected fake model role ${role}`);
@@ -62,6 +62,8 @@ function configureFakeModels() {
 const fakeTrace = () => ({ record: vi.fn(async () => undefined) }) as unknown as LocalTrace;
 
 beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.writerUsers = [];
   process.env.CORPUS_DIR = fixtureDir;
   process.env.MAX_REVISIONS = '2';
   configureFakeModels();
@@ -79,6 +81,7 @@ describe('offline pipeline', () => {
 
   it('compiles and completes the full LangGraph with scripted models', async () => {
     const output = await buildGraph(fakeTrace()).invoke(baseState() as never) as unknown as BlogState;
+    console.info('Fixture claims:', output.claims.map(({ sectionId, text, verdict, reason }) => ({ sectionId, text, verdict, reason })));
     expect(output.outline.sections).toHaveLength(4);
     expect(output.seo.slug).toBe('test-topic-guide');
     expect(output.claims.every((claim) => claim.verdict === 'supported')).toBe(true);
@@ -89,6 +92,7 @@ describe('offline pipeline', () => {
     const state = baseState();
     state.brief = { audience: 'test readers', tone: 'plain', minWords: 1, maxWords: 100 };
     const output = await buildGraph(fakeTrace()).invoke(state as never) as unknown as BlogState;
+    console.info('Fixture claims:', output.claims.map(({ sectionId, text, verdict, reason }) => ({ sectionId, text, verdict, reason })));
     expect(output.revisionCount).toBe(1);
     expect(mocks.writerUsers).toHaveLength(5);
     const revisionRequests = mocks.writerUsers.slice(4).map((value) => JSON.parse(value) as { outline: { id: string } });
@@ -106,7 +110,8 @@ describe('offline pipeline', () => {
     expect(result.unresolved).toContain('Unverified fixture statement — No matching evidence.');
     const state = baseState(); state.revisionCount = 1; state.claims = [claim]; state.draft.sections = sections;
     const removal = await removeUnsupportedAtCap(state);
-    expect(removal.draft.sections[0].markdown).toContain('[unverified: No matching evidence.]');
+    expect(removal.draft.sections[0].markdown).toContain('Unverified fixture statement [S1]. [unverified: No matching evidence.]');
+    expect(removal.draft.sections[0].markdown).not.toContain('> **Unverified claim:**');
     state.draft = removal.draft;
     state.unresolvedClaims = removal.unresolvedClaims;
     state.removedClaims = removal.removedClaims;
@@ -332,11 +337,11 @@ describe('offline pipeline', () => {
   it('marks an unsupported claim when its sentence cannot be found in the section', async () => {
     const state = baseState();
     const claim: Claim = { id: 'missing', text: 'Sentence absent from this section.', sourceIds: ['S1'], verdict: 'unsupported', evidenceQuote: '', reason: 'Missing from draft.', sectionId: 's1' };
-    const marker = '[unverified: Missing from draft.]';
+    const marker = ' [unverified: Missing from draft.]';
     state.claims = [claim];
-    state.draft.sections = [{ id: 's1', heading: 'Facts', markdown: `${marker}\n\n${marker}\n\n${Array(65).fill('safe').join(' ')}.` }];
+    state.draft.sections = [{ id: 's1', heading: 'Facts', markdown: 'Safe sentence stays here.' }];
     const output = await removeUnsupportedAtCap(state);
-    expect(output.draft.sections[0].markdown.split(marker)).toHaveLength(2);
+    expect(output.draft.sections[0].markdown).toBe(`Safe sentence stays here.${marker}`);
     expect(output.unresolvedClaims).toEqual(['Sentence absent from this section. — Missing from draft.']);
     expect(output.removedClaims).toEqual([]);
   });
