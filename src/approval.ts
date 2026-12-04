@@ -52,6 +52,13 @@ export function approvalPromptFailureMessage(draftPath: string, slug: string) {
   return `Approval input was not received. The draft is saved at ${draftPath}. Run: npm run approve -- ${slug}`;
 }
 export function isApprovalSlug(value: string) { return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value); }
+export async function askSavedDecision(ask: (prompt: string) => Promise<string>): Promise<'approve' | 'reject'> {
+  while (true) {
+    const answer = (await ask('approve / reject: ')).trim().toLowerCase();
+    if (answer === 'approve' || answer === 'reject') return answer;
+  }
+}
+
 export function approvalSummary(state: BlogState) {
   return `Title: ${state.seo.title}\nWord count: ${wordCount(state.finalPost)}\nRemoved sentences: ${state.removedClaims.length}\nUnresolved claims: ${state.unresolvedClaims.length}\nWarnings: ${state.warnings.length ? state.warnings.join(' | ') : 'none'}`;
 }

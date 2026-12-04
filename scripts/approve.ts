@@ -1,7 +1,7 @@
 import readline from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import path from 'node:path';
-import { applySavedDecision, approvalSummary, isApprovalSlug, loadSavedDraft } from '../src/approval.js';
+import { applySavedDecision, approvalPromptFailureMessage, approvalSummary, askSavedDecision, isApprovalSlug, loadSavedDraft } from '../src/approval.js';
 
 async function main() {
   const slug = process.argv[2] ?? '';
@@ -14,13 +14,10 @@ async function main() {
   const rl = readline.createInterface({ input: stdin, output: stdout });
   let decision: 'approve' | 'reject';
   try {
-    while (true) {
-      const answer = (await rl.question('approve / reject: ')).trim().toLowerCase();
-      if (answer === 'approve' || answer === 'reject') { decision = answer; break; }
-    }
+    decision = await askSavedDecision((prompt) => rl.question(prompt));
   } catch (error) {
     const reason = stdin.readableEnded || stdin.destroyed ? 'EOF' : error instanceof Error ? error.message : String(error);
-    console.log(`Approval input was not received. The draft is saved at ${draftPath}.`);
+    console.log(approvalPromptFailureMessage(draftPath, slug));
     console.error(`Approval input ended: ${reason}`);
     return;
   } finally {

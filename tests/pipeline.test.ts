@@ -6,19 +6,20 @@ import { buildGraph } from '../src/graph.js';
 import { edit } from '../src/agents/editor.js';
 import { expandDraft, findCrossSectionDuplicates, prepareDraft, refillShortSections, removeRepeatedSentences, validSectionLeadIn } from '../src/agents/writer.js';
 import { removeUnsupportedAtCap, verifyEditedSections } from '../src/agents/removal.js';
-import { factCheck } from '../src/agents/factchecker.js';
+import { factCheck, topicSubjectTerms } from '../src/agents/factchecker.js';
 import { seo } from '../src/agents/seo.js';
-import { applySavedDecision, approvalPromptFailureMessage, requestApproval, requestApprovalSafely, saveDraft } from '../src/approval.js';
+import { applySavedDecision, approvalPromptFailureMessage, askSavedDecision, requestApproval, requestApprovalSafely, saveDraft } from '../src/approval.js';
 import { assemblePost, citations, deduplicateClaims, guardEvidence, markUnresolved, normalizeForMatch, parseCitations, sanitizeSlug, sixWordShingleOverlap, splitSentences, validateCitations, validateSeo } from '../src/guards.js';
 import { chunkText, loadCorpus, selectChunks } from '../src/retrieval.js';
 import { LocalTrace } from '../src/trace.js';
+import { loadPrompt } from '../src/prompts.js';
 import type { BlogState, Claim, DraftSection, Source } from '../src/state.js';
 
 const mocks = vi.hoisted(() => ({ jsonCall: vi.fn(), textCall: vi.fn(), writerUsers: [] as string[], checkerCalls: 0, failFirst: false }));
 vi.mock('../src/llm.js', () => ({ jsonCall: mocks.jsonCall, textCall: mocks.textCall }));
 const fixtureDir = path.resolve('tests/fixtures');
-const evidence = 'The sample project tests verify a sample claim';
-const fixtureSource: Source = { id: 'S1', title: 'Clearly fake test fixture', url: 'https://fixture.invalid/fake-test-only', text: 'This is fabricated fixture text used only by automated tests. The sample project tests verify a sample claim from this sample passage.' };
+const evidence = 'The sample project evaluations record evidence for an illustrative claim originating from this sample passage';
+const fixtureSource: Source = { id: 'S1', title: 'Clearly fake test fixture', url: 'https://fixture.invalid/fake-test-only', text: 'This is fabricated fixture text used only by automated tests. The sample project evaluations record evidence for an illustrative claim originating from this sample passage.' };
 const baseState = (): BlogState => ({
   topic: 'Test fixture topic', brief: { audience: 'test readers', tone: 'plain', minWords: 1, maxWords: 500 },
   sources: [fixtureSource], researchNotes: [{ sourceId: 'S1', fact: 'Test-only sample claim.' }],
@@ -118,6 +119,7 @@ describe('offline pipeline', () => {
   it('rewrites a verbatim factual sentence once and deletes it when the rewrite remains verbatim', async () => {
     const state = baseState();
     const copied = 'The sample project tests verify a sample claim from this sample passage [S1].';
+    state.sources = [{ ...fixtureSource, text: 'The sample project tests verify a sample claim from this sample passage.' }];
     state.draft.sections = [{ id: 's1', heading: 'Facts', markdown: copied }];
     mocks.jsonCall.mockImplementation(async (role: string, _prompt: string, user: string) => {
       const input = JSON.parse(user) as { claimSentence?: string; sentenceId?: string; sentences?: { sentenceId: string; text: string }[] };
@@ -126,7 +128,7 @@ describe('offline pipeline', () => {
       if (role === 'writer') return { markdown: copied };
       throw new Error(`Unexpected fake role ${role}`);
     });
-    expect(sixWordShingleOverlap(copied, fixtureSource.text)).toBeGreaterThanOrEqual(0.5);
+    expect(sixWordShingleOverlap(copied, state.sources[0].text)).toBeGreaterThanOrEqual(0.5);
     const result = await factCheck(state);
     expect(mocks.jsonCall.mock.calls.filter(([role]) => role === 'writer')).toHaveLength(1);
     expect(result.draft.sections[0].markdown).not.toContain('The sample project tests verify');
@@ -139,6 +141,30 @@ describe('offline pipeline', () => {
     expect(splitSentences(result[0].markdown)).toHaveLength(2);
     expect(validSectionLeadIn('This section covers alerts. More detail follows.')).toBe(false);
     expect(validSectionLeadIn('Alert workflows help operators identify incoming incidents.')).toBe(true);
+  });
+
+  it('limits practical-advice outline sections to research notes that support when or why to use', async () => {
+    const prompt = await loadPrompt('outliner');
+    expect(prompt).toContain('If the notes do not support practical advice, choose a heading that accurately describes supported source content, such as limitations or trade-offs');
+    expect(prompt).toContain('support that guidance');
+  });
+
+  it('rejects a quote about reasoning models when the claim is explicitly about RAG', async () => {
+    const source: Source = { ...fixtureSource, text: 'Reasoning models solve complex problems through iterative thought and careful planning.' };
+    const state = baseState();
+    state.topic = 'Retrieval-Augmented Generation (RAG)';
+    state.sources = [source];
+    state.draft.sections = [{ id: 's1', heading: 'RAG', markdown: 'RAG solves problems through retrieval and grounded context [S1].' }];
+    mocks.jsonCall.mockImplementation(async (role: string, _prompt: string, user: string) => {
+      if (role !== 'factchecker') throw new Error(`Unexpected fake role ${role}`);
+      const input = JSON.parse(user) as { sentences?: { sentenceId: string; text: string }[]; claimSentence?: string };
+      if (input.claimSentence) throw new Error('Subject mismatch must be caught before entailment');
+      return { sentences: input.sentences!.map((sentence) => ({ ...sentence, factual: true, verdict: 'supported', sourceIds: ['S1'], evidenceQuote: source.text, reason: 'Quote from unrelated topic.' })) };
+    });
+    const result = await factCheck(state);
+    expect(topicSubjectTerms(state.topic)).toEqual(['rag', 'retrieval-augmented generation']);
+    expect(result.claims[0].verdict).toBe('unsupported');
+    expect(result.claims[0].reason).toBe('quote is about a different subject');
   });
 
   it('derives SEO tags only from the title and kept sentences', async () => {
@@ -363,6 +389,12 @@ describe('offline pipeline', () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+
+  it('uses fake stdin to collect only approve or reject for the saved-draft command', async () => {
+    const ask = vi.fn().mockResolvedValueOnce('later').mockResolvedValueOnce('approve');
+    await expect(askSavedDecision(ask)).resolves.toBe('approve');
+    expect(ask).toHaveBeenCalledTimes(2);
   });
 
   it('publishes the saved draft only after the standalone approval decision', async () => {

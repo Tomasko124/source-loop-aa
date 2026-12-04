@@ -36,18 +36,38 @@ function sourceContext(source: Source, quote: string) {
   return sentences.slice(Math.max(0, index - 1), index + 2).join(' ');
 }
 
+export function topicSubjectTerms(topic: string) {
+  if (/\b(?:rag|retrieval[ -]augmented generation)\b/i.test(topic)) return ['rag', 'retrieval-augmented generation'];
+  return [...new Set((topic.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((term) => term.length > 3))];
+}
+
+function textNamesSubject(text: string, terms: string[]) {
+  const words = (value: string) => value.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const textWords = words(text);
+  return terms.some((term) => {
+    const termWords = words(term);
+    return textWords.some((_, index) => termWords.every((word, offset) => textWords[index + offset] === word));
+  });
+}
+
 function cleanSentence(sentence: string) {
   return stripInlineUnverifiedMarker(sentence).replace(/\[\s*S\d+(?:\s*[, ]\s*S\d+)*\s*\]/gi, '').trim().replace(/\s+([.!?])/g, '$1');
 }
 
-async function checkEntailment(sentence: string, quote: string, sources: Source[]) {
+async function checkEntailment(sentence: string, quote: string, sources: Source[], topic: string) {
   const verified: string[] = [];
   let reason = '';
+  const terms = topicSubjectTerms(topic);
   for (const source of sources) {
+    const neighbours = sourceContext(source, quote);
+    if (terms.length && textNamesSubject(sentence, terms) && !textNamesSubject(`${quote} ${neighbours}`, terms)) {
+      reason ||= 'quote is about a different subject';
+      continue;
+    }
     const entailment = await jsonCall<z.infer<typeof entailmentSchema>>(
       'factchecker',
-      'Decide whether the claim sentence is directly stated or clearly implied by the supplied passage. Return JSON exactly: {"entailed": true|false, "reason": "..."}.',
-      JSON.stringify({ claimSentence: sentence, sourceId: source.id, matchedSourceQuote: quote, neighbouringSourceSentences: sourceContext(source, quote) }),
+      'Decide whether the claim is supported. entailed=true only if the quote is about the SAME subject as the sentence (a statement about reasoning models or LLMs in general does not support a sentence about RAG) and directly states or clearly implies it. Return JSON exactly: {"entailed": true|false, "reason": "..."}.',
+      JSON.stringify({ claimSentence: sentence, sourceId: source.id, matchedSourceQuote: quote, neighbouringSourceSentences: neighbours }),
       entailmentSchema,
       { temperature: 0 },
     );
@@ -122,7 +142,7 @@ export async function factCheck(state: BlogState) {
         continue;
       }
       const matchingSources = citedSentenceIds.map((id) => citedSources.find((source) => source.id === id)).filter((source): source is Source => source !== undefined && quoteMatchesSource(claim.evidenceQuote, source.text));
-      const initialCheck = await checkEntailment(sentence, claim.evidenceQuote, matchingSources);
+      const initialCheck = await checkEntailment(sentence, claim.evidenceQuote, matchingSources, state.topic);
       let verifiedSourceIds = initialCheck.verified;
       let entailmentReason = initialCheck.reason;
       if (verifiedSourceIds.length) {
@@ -140,7 +160,7 @@ export async function factCheck(state: BlogState) {
           const rewrittenQuoteGuard = rewritten ? guardEvidence([{ ...rewrittenClaim, verdict: 'supported' }], state.sources.filter((source) => verifiedSourceIds.includes(source.id)))[0] : undefined;
           const rewrittenSources = state.sources.filter((source) => verifiedSourceIds.includes(source.id) && quoteMatchesSource(claim.evidenceQuote, source.text));
           const rewrittenCheck = rewrittenQuoteGuard?.verdict === 'supported'
-            ? await checkEntailment(rewritten, claim.evidenceQuote, rewrittenSources)
+            ? await checkEntailment(rewritten, claim.evidenceQuote, rewrittenSources, state.topic)
             : { verified: [], reason: 'Rewritten sentence failed the quote guard.' };
           const rewrittenText = state.sources.filter((source) => rewrittenCheck.verified.includes(source.id)).map((source) => source.text).join('\n');
           const overlapRemains = !rewritten || sixWordShingleOverlap(rewritten, rewrittenText) >= 0.5;
