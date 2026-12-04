@@ -31,7 +31,13 @@ function configureFakeModels() {
     if (role === 'writer') {
       mocks.writerUsers.push(user);
       const input = JSON.parse(user) as { outline?: { id: string } };
-      return { markdown: `The sample project tests verify a sample claim in ${input.outline?.id} [S1].` };
+      const sections: Record<string, string> = {
+        s1: 'The sample project tests verify a sample claim from the available fixture [S1].',
+        s2: 'Independent benchmark measurements quantify system behavior for operators across several usage conditions [S1].',
+        s3: 'Historical datasets describe project evolution across multiple periods and document substantial changes [S1].',
+        s4: 'Implementation notes explain configuration choices, deployment steps, operational constraints, and maintenance considerations [S1].',
+      };
+      return { markdown: sections[input.outline?.id ?? 's1'] };
     }
     if (role === 'factchecker') {
       const input = JSON.parse(user) as { claimSentence?: string; sectionId?: string; sentences?: { sentenceId: string; text: string }[] };
@@ -77,7 +83,7 @@ describe('offline pipeline', () => {
   it('loops on a failed claim and rewrites only the flagged section', async () => {
     mocks.failFirst = true;
     const state = baseState();
-    state.brief = { audience: 'test readers', tone: 'plain', minWords: 1, maxWords: 80 };
+    state.brief = { audience: 'test readers', tone: 'plain', minWords: 1, maxWords: 100 };
     const output = await buildGraph(fakeTrace()).invoke(state as never) as unknown as BlogState;
     expect(output.revisionCount).toBe(1);
     expect(mocks.writerUsers).toHaveLength(5);
@@ -236,7 +242,7 @@ describe('offline pipeline', () => {
     });
     const prepared = await prepareDraft(state);
     expect(findCrossSectionDuplicates(prepared.draft.sections)).toHaveLength(0);
-    expect(mocks.writerUsers.some((user) => user.includes('Do not repeat these sentences'))).toBe(true);
+    expect(mocks.writerUsers.some((user) => user.includes('without repeating these sentences or their ideas'))).toBe(true);
   });
 
   it('detects near-duplicate sentences across different sections by token overlap', () => {
