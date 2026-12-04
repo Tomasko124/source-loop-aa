@@ -73,9 +73,16 @@ export function deduplicateClaims(claims: Claim[]): Claim[] {
 export const wordCount = (text: string) => (text.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? []).length;
 export function validateCitations(text: string, sources: Source[]): string[] {
   const [body, references = ''] = text.split('## References');
-  const found = parseCitations(body); const ids = new Set(sources.map((source) => source.id));
-  const missing = [...found].filter((id) => !ids.has(id)); const listed = [...parseCitations(references)];
-  return [...missing.map((id) => `Unknown citation ${id}`), ...[...found].filter((id) => !listed.includes(id)).map((id) => `Citation ${id} is not referenced`), ...listed.filter((id) => !found.has(id)).map((id) => `Unused reference ${id}`), ...listed.filter((id) => !ids.has(id)).map((id) => `Unknown reference ${id}`)];
+  const found = parseCitations(body);
+  const entries = [...references.matchAll(/^- \[(S\d+)\](?:\s+.*?)(?:\s+—\s+(https?:\/\/\S+))?\s*$/gm)].map((match) => ({ id: match[1], url: match[2] }));
+  const listed = new Set(entries.map((entry) => entry.id));
+  const validEntry = (entry: { id: string; url?: string }) => sources.some((source) => entry.url ? source.url === entry.url : source.id === entry.id);
+  return [
+    ...[...found].filter((id) => !listed.has(id)).map((id) => `Citation ${id} is not referenced`),
+    ...[...found].filter((id) => { const entry = entries.find((item) => item.id === id); return !sources.some((source) => source.id === id) && (!entry || !validEntry(entry)); }).map((id) => `Unknown citation ${id}`),
+    ...entries.filter((entry) => !found.has(entry.id)).map((entry) => `Unused reference ${entry.id}`),
+    ...entries.filter((entry) => !validEntry(entry)).map((entry) => `Unknown reference ${entry.id}`),
+  ];
 }
 export function validateSeo(seo: { title: string; metaDescription: string; slug: string; tags: string[] }): string[] {
   return [...(seo.title.length <= 60 ? [] : ['Title exceeds 60 characters']), ...(seo.metaDescription.length <= 155 ? [] : ['Meta description exceeds 155 characters']), ...(seo.tags.length >= 5 && seo.tags.length <= 8 ? [] : ['Tags must number 5-8']), ...(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(seo.slug) ? [] : ['Slug must be kebab-case'])];
@@ -94,9 +101,18 @@ export function restoreUnverifiedMarkers(body: string, expectedSections: DraftSe
 }
 const yamlString = (value: string) => JSON.stringify(value);
 export function assemblePost(state: BlogState): string {
-  const citedIds = [...parseCitations(state.finalPost)];
-  const references = citedIds.map((id) => { const source = state.sources.find((item) => item.id === id); return source ? `- [${source.id}] ${source.title} — ${source.url}` : `- [${id}]`; }).join('\n');
-  return `---\ntitle: ${yamlString(state.seo.title)}\ndescription: ${yamlString(state.seo.metaDescription)}\nslug: ${yamlString(state.seo.slug)}\ntags: [${state.seo.tags.map(yamlString).join(', ')}]\ndate: ${new Date().toISOString().slice(0, 10)}\n---\n\n## ${state.seo.title}\n\n${state.finalPost}\n\n## References\n\n${references}\n`;
+  const sourceIds = [...parseCitations(state.finalPost)];
+  const citedSources = sourceIds.map((id) => state.sources.find((source) => source.id === id)).filter((source): source is Source => Boolean(source));
+  const renumbered = new Map<string, string>();
+  citedSources.forEach((source, index) => renumbered.set(source.id, `S${index + 1}`));
+  const body = state.finalPost.split(/\r?\n/).map((line) => {
+    const heading = line.match(/^#{1,6}\s+(.*)$/);
+    if (!heading) return line;
+    if (heading[1].trim().toLowerCase() === state.seo.title.trim().toLowerCase()) return '';
+    return `## ${heading[1]}`;
+  }).join('\n').replace(/\[\s*(S\d+(?:\s*[, ]\s*S\d+)*)\s*\]/gi, (_group, contents: string) => `[${[...contents.matchAll(/S\d+/gi)].map(([id]) => renumbered.get(id.toUpperCase()) ?? id.toUpperCase()).join(', ')}]`);
+  const references = citedSources.map((source) => `- [${renumbered.get(source.id)}] ${source.title} — ${source.url}`).join('\n');
+  return `---\ntitle: ${yamlString(state.seo.title)}\ndescription: ${yamlString(state.seo.metaDescription)}\nslug: ${yamlString(state.seo.slug)}\ntags: [${state.seo.tags.map(yamlString).join(', ')}]\ndate: ${new Date().toISOString().slice(0, 10)}\n---\n\n# ${state.seo.title}\n\n${body}\n\n## References\n\n${references}\n`;
 }
 export function uniqueSentences(sentences: string[]) {
   const seen = new Set<string>();

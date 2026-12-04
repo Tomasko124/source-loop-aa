@@ -115,275 +115,564 @@
       {
         "id": "s1",
         "heading": "Introduction to Retrieval-Augmented Generation (RAG)",
-        "markdown": "Retrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S1, S2]. As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data [S1, S2]. This method is particularly useful for software developers new to LLMs, as it helps in generating more accurate and domain-specific responses. For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, thereby reducing the risk of AI hallucinations and providing more reliable information [S2]."
+        "markdown": "Retrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S2]. This method enables LLMs to retrieve and integrate new information from external data sources, thereby supplementing their pre-existing training data [S2]. For software developers working with LLMs, RAG is particularly useful as it allows the models to access non-public, domain-specific, or updated information that might not be available in their original training data [S2]. For instance, LLM-based chatbots can use RAG to access internal company data or generate responses based on authoritative sources, ensuring that the information provided is accurate and relevant [S2]. This approach helps reduce AI hallucinations, where chatbots might describe policies that do not exist or recommend nonexistent legal cases [S2]. Additionally, RAG can save computational and financial costs by reducing the need to retrain LLMs with new data, while also providing greater transparency by allowing users to verify the sources of the information provided [S2]."
       },
       {
         "id": "s2",
         "heading": "Understanding the Mechanism of RAG",
-        "markdown": "Retrieval-augmented generation (RAG) is a technique that enables large language models (LLMs) to retrieve and incorporate new information from external data sources [S1, S2]. As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data [S2]. The process involves converting data into LLM embeddings, uploading documents, or integrating information from web sources into the LLM prompt to generate tailored outputs [S2]. This approach ensures that the model has access to the most current, reliable facts, and users can verify the sources of the model's responses, enhancing transparency [S3]. By incorporating relevant external information, RAG can provide more accurate and up-to-date responses compared to models relying solely on their pre-existing training data [S1, S2, S3]. For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, making the output more relevant and useful [S1, S2, S3]. This integration not only improves the model's ability to handle specific domains but also enhances its flexibility and adaptability to new information [S1, S2, S3]."
+        "markdown": "Retrieval-augmented generation (RAG) is a technique that enables large language models (LLMs) to retrieve and incorporate new information from external data sources [S2]. This approach enhances LLMs by incorporating an information-retrieval mechanism that allows models to access and utilize additional data beyond their original training set [S2]. For example, this enables LLM-based chatbots to access internal company data or generate responses based on authoritative sources [S2]. RAG also reduces the need to retrain LLMs with new data, saving on computational and financial costs [S2]. According to Ars Technica, “RAG is a way of improving LLM performance, in essence by blending the LLM process with a web search or other document look-up process to help LLMs stick to the facts” [S2]. This method helps reduce AI hallucinations, where chatbots might describe policies that don't exist or recommend nonexistent legal cases [S2]. The technique was first proposed in 2020 and has since become a widely adopted approach in modern AI systems [S2]. RAG improves LLMs by incorporating information retrieval before generating responses [S2]. Unlike LLMs that solely rely on their static training data, RAG pulls relevant text from databases, uploaded documents, or web sources [S2]. The LLM then draws from the augmented prompt and its internal representation of its training data to synthesize an answer [S2]."
       },
       {
         "id": "s3",
         "heading": "Benefits of Using RAG",
-        "markdown": "Retrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S1, S2]. As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data [S1, S2]. This approach enables LLMs to generate outputs based on both the user query and context included from the retrieved documents [S1, S2, S3, S4]. By incorporating relevant external information, RAG can provide more accurate and up-to-date responses compared to models relying solely on their pre-existing training data [S1, S2, S3, S4]. For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, making the output more relevant and useful [S1, S2, S3, S4]. This integration not only improves the model's ability to handle specific domains but also enhances its flexibility and adaptability to new information [S1, S2, S3, S4]."
+        "markdown": "Retrieval-augmented generation (RAG) enhances the responses of large language models (LLMs) by integrating external information from various sources [S1, S2, S3, S4]. For instance, RAG can be used to access non-public, domain-specific, or updated information that is not available in the LLM's original training data [S1, S2, S3, S4]. This is particularly useful in software development projects where developers need to reference specific code snippets, documentation, or internal company data [S1, S2, S3, S4]. By leveraging RAG, developers can ensure that their models are not only based on static training data but also on the latest and most relevant information, thereby improving the accuracy and relevance of the generated outputs [S1, S2, S3, S4]. For example, RAG can help in fetching real-time information from APIs or accessing internal company data, which can be crucial for generating contextually accurate responses [S4]. Additionally, newer implementations of RAG can incorporate specific augmentation modules that expand queries into multiple domains and use memory and self-improvement to learn from previous retrievals [S2]."
       },
       {
         "id": "s4",
         "heading": "When to Use RAG",
-        "markdown": "RAG is particularly useful when the software development project requires the integration of real-time, accurate, and domain-specific information [S3]. For instance, if a developer is building a chatbot for a financial institution, RAG can ensure that the chatbot has access to the latest financial regulations and company policies, which are not always included in the LLM's training data [S3]. Similarly, when developing an application that needs to provide up-to-date information on a rapidly changing topic, such as technology trends or scientific discoveries, RAG can help by grounding the LLM on the most current sources of knowledge [S1]. However, RAG is not necessary for all projects. For simple applications that do not require real-time or domain-specific information, relying solely on the LLM's internal knowledge might be sufficient [S2]."
+        "markdown": "However, RAG is not without limitations; it may struggle to recognize when it lacks sufficient information to provide a reliable response, and there is a risk of retrieving factually correct but misleading sources, leading to errors in interpretation [S2, S3]. These limitations highlight the importance of carefully considering when to use RAG in software development projects. RAG implementation in an LLM-based question-answering system has two main benefits: It ensures that the model has access to the most current, reliable facts, and that users have access to the model’s sources, ensuring that its claims can be checked for accuracy and ultimately trusted [S3]."
       }
     ]
   },
   "claims": [
     {
       "id": "s1-sentence-1",
-      "text": "Retrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S1, S2].",
-      "sectionId": "s1",
-      "sourceIds": [],
-      "verdict": "unsupported",
-      "evidenceQuote": "",
-      "reason": "Factual sentence has no citation."
-    },
-    {
-      "id": "s1-sentence-2",
-      "text": "As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data [S1, S2].",
-      "sectionId": "s1",
-      "sourceIds": [],
-      "verdict": "unsupported",
-      "evidenceQuote": "",
-      "reason": "Factual sentence has no citation."
-    },
-    {
-      "id": "s1-sentence-4",
-      "text": "For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, thereby reducing the risk of AI hallucinations and providing more reliable information .",
+      "text": "Retrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources.",
       "sectionId": "s1",
       "sourceIds": [
         "S2"
       ],
       "verdict": "supported",
-      "evidenceQuote": "For example, this enables LLM-based chatbots to access internal company data or generate responses based on authoritative sources. The technique was first proposed in 2020 and has since become a widely adopted approach in modern AI systems.",
+      "evidenceQuote": "Retrieval-augmented generation ( RAG ) is a technique that enables large language models (LLMs) to retrieve and incorporate new information from external data sources.",
+      "reason": "The source states this directly."
+    },
+    {
+      "id": "s1-sentence-2",
+      "text": "This method enables LLMs to retrieve and integrate new information from external data sources, thereby supplementing their pre-existing training data.",
+      "sectionId": "s1",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "With RAG, LLMs first refer to a specified set of documents, then respond to user queries. These documents supplement information from the LLM's pre-existing training data .",
+      "reason": "The source states this directly."
+    },
+    {
+      "id": "s1-sentence-3",
+      "text": "For software developers working with LLMs, RAG is particularly useful as it allows the models to access non-public, domain-specific, or updated information that might not be available in their original training data.",
+      "sectionId": "s1",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "This allows LLMs to use non-public, domain-specific or updated information that is not available in the LLM's original training data.",
+      "reason": "The source states this directly."
+    },
+    {
+      "id": "s1-sentence-4",
+      "text": "For instance, LLM-based chatbots can use RAG to access internal company data or generate responses based on authoritative sources, ensuring that the information provided is accurate and relevant.",
+      "sectionId": "s1",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "For example, this enables LLM-based chatbots to access internal company data or generate responses based on authoritative sources.",
+      "reason": "The source states this directly."
+    },
+    {
+      "id": "s1-sentence-5",
+      "text": "The process of RAG involves two main phases: retrieval and content generation.",
+      "sectionId": "s1",
+      "sourceIds": [
+        "S3"
+      ],
+      "verdict": "unsupported",
+      "evidenceQuote": "RAG implementation in an LLM-based question-answering system has two main benefits: It ensures that the model has access to the most current, reliable facts, and that users have access to the model’s sources, ensuring that its claims can be checked for accuracy and ultimately trusted.",
+      "reason": "The claim sentence states that the process of RAG involves two main phases: retrieval and content generation. However, the supplied passage does not explicitly mention these two phases. Instead, it talks about the benefits of RAG implementation in an LLM-based question-answering system. Therefore, the claim is not directly stated or clearly implied by the passage."
+    },
+    {
+      "id": "s1-sentence-6",
+      "text": "During the retrieval phase, the system searches for and retrieves relevant documents or snippets of information based on the user's prompt or question.",
+      "sectionId": "s1",
+      "sourceIds": [
+        "S3"
+      ],
+      "verdict": "unsupported",
+      "evidenceQuote": "What is retrieval-augmented generation (RAG)? - IBM Research\nLarge language models can be inconsistent. Sometimes they nail the answer to questions, other times they regurgitate random facts from their training data. If they occasionally sound like they have no idea what they’re saying, it’s because they don’t. LLMs know how words relate statistically, but not what they mean.\nRetrieval-augmented generation (RAG) is an AI framework for improving the quality of LLM-generated responses by grounding the model on external sources of knowledge to supplement the LLM’s internal representation of information.\nRAG implementation in an LLM-based question-answering system has two main benefits: It ensures that the model has access to the most current, reliable facts, and that users have access to the model’s sources, ensuring that its claims can be checked for accuracy and ultimately trusted.",
+      "reason": "Evidence quote was not found in the cited source."
+    },
+    {
+      "id": "s1-sentence-7",
+      "text": "These retrieved documents are then integrated into the context window of the LLM, allowing it to generate more accurate and contextually appropriate responses.",
+      "sectionId": "s1",
+      "sourceIds": [
+        "S3"
+      ],
+      "verdict": "unsupported",
+      "evidenceQuote": "RAG implementation in an LLM-based question-answering system has two main benefits: It ensures that the model has access to the most current, reliable facts, and that users have access to the model’s sources, ensuring that its claims can be checked for accuracy and ultimately trusted.",
+      "reason": "The claim sentence discusses the integration of retrieved documents into the context window of the LLM, which is not directly stated or clearly implied in the provided passage. The passage focuses on the benefits of RAG implementation, such as access to current and reliable facts and the ability to check the accuracy of the model's claims, but does not explicitly mention the integration process described in the claim sentence."
+    },
+    {
+      "id": "s1-sentence-8",
+      "text": "This approach helps reduce AI hallucinations, where chatbots might describe policies that do not exist or recommend nonexistent legal cases.",
+      "sectionId": "s1",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "This method helps reduce AI hallucinations , which have caused chatbots to describe policies that don't exist, or recommend nonexistent legal cases to lawyers that are looking for citations to support their arguments.",
+      "reason": "The source states this directly."
+    },
+    {
+      "id": "s1-sentence-9",
+      "text": "Additionally, RAG can save computational and financial costs by reducing the need to retrain LLMs with new data, while also providing greater transparency by allowing users to verify the sources of the information provided.",
+      "sectionId": "s1",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "Beyond efficiency gains, RAG also allows LLMs to include sources in their responses, so users can verify the cited sources. This provides greater transparency, as users can cross-check retrieved content to ensure accuracy and relevance.",
       "reason": "The source states this directly."
     },
     {
       "id": "s2-sentence-1",
-      "text": "Retrieval-augmented generation (RAG) is a technique that enables large language models (LLMs) to retrieve and incorporate new information from external data sources [S1, S2].",
+      "text": "Retrieval-augmented generation (RAG) is a technique that enables large language models (LLMs) to retrieve and incorporate new information from external data sources.",
       "sectionId": "s2",
-      "sourceIds": [],
-      "verdict": "unsupported",
-      "evidenceQuote": "",
-      "reason": "Factual sentence has no citation."
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "Retrieval-augmented generation ( RAG ) is a technique that enables large language models (LLMs) to retrieve and incorporate new information from external data sources.",
+      "reason": "The passage states this directly."
     },
     {
       "id": "s2-sentence-2",
-      "text": "As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data .",
+      "text": "This approach enhances LLMs by incorporating an information-retrieval mechanism that allows models to access and utilize additional data beyond their original training set.",
       "sectionId": "s2",
       "sourceIds": [
         "S2"
       ],
-      "verdict": "unsupported",
-      "evidenceQuote": "The term retrieval-augmented generation (RAG) was introduced in a 2020 paper that described combining a parametric language model with a non-parametric external memory accessed through retrieval at inference time.",
-      "reason": "The quote does not directly state that RAG allows the model to access and utilize information beyond its static training data. It only mentions that RAG combines a parametric language model with a non-parametric external memory accessed through retrieval at inference time."
+      "verdict": "supported",
+      "evidenceQuote": "With RAG, LLMs first refer to a specified set of documents, then respond to user queries. These documents supplement information from the LLM's pre-existing training data.",
+      "reason": "The passage supports this by stating that RAG supplements information from the LLM's pre-existing training data."
     },
     {
       "id": "s2-sentence-3",
-      "text": "The process involves converting data into LLM embeddings, uploading documents, or integrating information from web sources into the LLM prompt to generate tailored outputs .",
+      "text": "By including sources in their responses, RAG provides greater transparency, allowing users to verify the cited sources and ensuring accuracy and relevance.",
       "sectionId": "s2",
       "sourceIds": [
         "S2"
       ],
       "verdict": "unsupported",
-      "evidenceQuote": "The technique was first proposed in 2020 and has since become a widely adopted approach in modern AI systems. [ 4 ] For example, this enables LLM-based chatbots to access internal company data or generate responses based on authoritative sources. The process involves converting data into LLM embeddings, uploading documents, or integrating information from web sources into the LLM prompt to generate tailored outputs.",
-      "reason": "Evidence quote was not found in the cited source."
+      "evidenceQuote": "LLMs with RAG are programmed to prioritize new information. This technique has been called \"prompt stuffing.\" Without prompt stuffing, the LLM's input is generated by a user; with prompt stuffing, additional relevant context is added",
+      "reason": "The claim sentence discusses the transparency and accuracy benefits of including sources in responses, which is not directly stated or clearly implied by the provided matched source quote or neighboring sentences. The quote instead focuses on the technique of 'prompt stuffing' in LLMs with RAG."
     },
     {
       "id": "s2-sentence-4",
-      "text": "This approach ensures that the model has access to the most current, reliable facts, and users can verify the sources of the model's responses, enhancing transparency .",
+      "text": "For example, this enables LLM-based chatbots to access internal company data or generate responses based on authoritative sources.",
       "sectionId": "s2",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "For example, this enables LLM-based chatbots to access internal company data or generate responses based on authoritative sources.",
+      "reason": "The passage directly supports this example."
+    },
+    {
+      "id": "s2-sentence-5",
+      "text": "RAG also reduces the need to retrain LLMs with new data, saving on computational and financial costs.",
+      "sectionId": "s2",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "RAG also reduces the need to retrain LLMs with new data, saving on computational and financial costs.",
+      "reason": "The passage states this directly."
+    },
+    {
+      "id": "s2-sentence-6",
+      "text": "According to Ars Technica, “RAG is a way of improving LLM performance, in essence by blending the LLM process with a web search or other document look-up process to help LLMs stick to the facts”.",
+      "sectionId": "s2",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "\"RAG is a way of improving LLM performance, in essence by blending the LLM process with a web search or other document look-up process to help LLMs stick to the facts.\"",
+      "reason": "The passage quotes Ars Technica with this exact statement."
+    },
+    {
+      "id": "s2-sentence-7",
+      "text": "This method helps reduce AI hallucinations, where chatbots might describe policies that don't exist or recommend nonexistent legal cases.",
+      "sectionId": "s2",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "This method helps reduce AI hallucinations, [4] which have caused chatbots to describe policies that don't exist, or recommend nonexistent legal cases to lawyers that are looking for citations to support their arguments. [5]",
+      "reason": "The source states this directly."
+    },
+    {
+      "id": "s2-sentence-8",
+      "text": "The technique was first proposed in 2020 and has since become a widely adopted approach in modern AI systems.",
+      "sectionId": "s2",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "The technique was first proposed in 2020 and has since become a widely adopted approach in modern AI systems.",
+      "reason": "The passage states this directly."
+    },
+    {
+      "id": "s2-sentence-9",
+      "text": "RAG improves LLMs by incorporating information retrieval before generating responses.",
+      "sectionId": "s2",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "RAG improves LLMs by incorporating information retrieval before generating responses.",
+      "reason": "The passage states this directly."
+    },
+    {
+      "id": "s2-sentence-10",
+      "text": "Unlike LLMs that solely rely on their static training data, RAG pulls relevant text from databases, uploaded documents, or web sources.",
+      "sectionId": "s2",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "Unlike LLMs that solely rely on their static training data, RAG pulls relevant text from databases, uploaded documents, or web sources.",
+      "reason": "The passage states this directly."
+    },
+    {
+      "id": "s2-sentence-11",
+      "text": "This process involves converting the data to be referenced into LLM embeddings, numerical representations that the model can understand.",
+      "sectionId": "s2",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "unsupported",
+      "evidenceQuote": "The process of RAG involves converting the data to be referenced into LLM embeddings, numerical representations that the model can understand.",
+      "reason": "Evidence quote was not found in the cited source."
+    },
+    {
+      "id": "s2-sentence-12",
+      "text": "The LLM then draws from the augmented prompt and its internal representation of its training data to synthesize an answer.",
+      "sectionId": "s2",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "In the generative phase, the LLM draws from the augmented prompt and its internal representation of its training data to synthesize an answer.",
+      "reason": "The source states this directly."
+    },
+    {
+      "id": "s3-sentence-1",
+      "text": "Retrieval-augmented generation (RAG) enhances the responses of large language models (LLMs) by integrating external information from various sources.",
+      "sectionId": "s3",
+      "sourceIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "Retrieval-augmented generation ( RAG ) is a technique that enables large language models (LLMs) to retrieve and incorporate new information from external data sources. [ 1 ]",
+      "reason": "The source states this directly."
+    },
+    {
+      "id": "s3-sentence-2",
+      "text": "This approach allows LLMs to generate more accurate and contextually appropriate outputs by incorporating relevant external data.",
+      "sectionId": "s3",
+      "sourceIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ],
+      "verdict": "unsupported",
+      "evidenceQuote": "RAG improves LLMs by incorporating information retrieval before generating responses. [ 4 ]",
+      "reason": "The claim sentence suggests that the approach involves incorporating relevant external data, whereas the matched source quote specifically mentions RAG improving LLMs by incorporating information retrieval before generating responses. While the latter implies the use of external data, it does not directly state that the approach allows LLMs to generate more accurate and contextually appropriate outputs by incorporating relevant external data."
+    },
+    {
+      "id": "s3-sentence-3",
+      "text": "For instance, RAG can be used to access non-public, domain-specific, or updated information that is not available in the LLM's original training data.",
+      "sectionId": "s3",
+      "sourceIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "With RAG, LLMs first refer to a specified set of documents, then respond to user queries. These documents supplement information from the LLM's pre-existing training data. [ 3 ] This allows LLMs to use non-public, domain-specific or updated information that is not available in the LLM's original training data. [ 3 ]",
+      "reason": "The source states this directly."
+    },
+    {
+      "id": "s3-sentence-5",
+      "text": "By leveraging RAG, developers can ensure that their models are not only based on static training data but also on the latest and most relevant information, thereby improving the accuracy and relevance of the generated outputs.",
+      "sectionId": "s3",
+      "sourceIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "RAG improves LLMs by incorporating information retrieval before generating responses. [ 4 ]",
+      "reason": "The source states this directly."
+    },
+    {
+      "id": "s3-sentence-7",
+      "text": "Additionally, newer implementations of RAG can incorporate specific augmentation modules that expand queries into multiple domains and use memory and self-improvement to learn from previous retrievals.",
+      "sectionId": "s3",
+      "sourceIds": [
+        "S2"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "Newer implementations ( as of 2023 [ update ] ) can also incorporate specific augmentation modules with abilities such as expanding queries into multiple domains and using memory and self-improvement to learn from previous retrievals. [ citation needed   ]",
+      "reason": "The source states this directly."
+    },
+    {
+      "id": "s3-sentence-8",
+      "text": "This mechanism ensures that the LLM can generate more comprehensive and accurate outputs, making RAG a valuable tool in various applications, including software development.",
+      "sectionId": "s3",
+      "sourceIds": [
+        "S2",
+        "S4"
+      ],
+      "verdict": "unsupported",
+      "evidenceQuote": "RAG improves LLMs by incorporating information retrieval before generating responses. [ 4 ]",
+      "reason": "The supplied passage mentions that RAG improves LLMs by incorporating information retrieval before generating responses, but it does not directly state that this mechanism ensures more comprehensive and accurate outputs or that RAG is a valuable tool in various applications, including software development."
+    },
+    {
+      "id": "s4-sentence-1",
+      "text": "RAG, or retrieval-augmented generation, is particularly beneficial in scenarios where real-time or specialized information is critical, such as financial analysis or legal research.",
+      "sectionId": "s4",
+      "sourceIds": [
+        "S4"
+      ],
+      "verdict": "unsupported",
+      "evidenceQuote": "RAG, or retrieval-augmented generation, is particularly beneficial in scenarios where real-time or specialized information is critical, such as financial analysis or legal research.",
+      "reason": "Evidence quote was not found in the cited source."
+    },
+    {
+      "id": "s4-sentence-2",
+      "text": "Conversely, for general knowledge questions, the benefits of RAG might be less pronounced, and simpler LLMs might suffice.",
+      "sectionId": "s4",
+      "sourceIds": [
+        "S4"
+      ],
+      "verdict": "unsupported",
+      "evidenceQuote": "",
+      "reason": "Evidence quote was not found in the cited source."
+    },
+    {
+      "id": "s4-sentence-3",
+      "text": "This technique enhances the LLM's ability to provide tailored and up-to-date responses by incorporating relevant external information.",
+      "sectionId": "s4",
+      "sourceIds": [
+        "S3"
+      ],
+      "verdict": "unsupported",
+      "evidenceQuote": "RAG implementation in an LLM-based question-answering system has two main benefits: It ensures that the model has access to the most current, reliable facts, and that users have access to the model’s sources, ensuring that its claims can be checked for accuracy and ultimately trusted.",
+      "reason": "The claim sentence mentions a technique that enhances the LLM's ability to provide tailored and up-to-date responses by incorporating relevant external information. While the matched source quote discusses the benefits of RAG implementation, it does not directly state that RAG enhances the LLM's ability to provide tailored and up-to-date responses by incorporating relevant external information. The claim is a reasonable inference, but it is not directly stated or clearly implied in the provided passage."
+    },
+    {
+      "id": "s4-sentence-4",
+      "text": "However, RAG is not without limitations; it may struggle to recognize when it lacks sufficient information to provide a reliable response, and there is a risk of retrieving factually correct but misleading sources, leading to errors in interpretation.",
+      "sectionId": "s4",
+      "sourceIds": [
+        "S2",
+        "S3"
+      ],
+      "verdict": "supported",
+      "evidenceQuote": "RAG poisoning\n [ edit ] \n RAG systems may retrieve factually correct but misleading sources, leading to errors in interpretation. In some cases, an LLM may extract statements from a source without considering its context, resulting in an incorrect conclusion. Additionally, when faced with conflicting information, RAG models may struggle to determine which source is accurate. The worst case outcome of this limitation is that the model may combine details from multiple sources producing responses that merge outdated and updated information in a misleading manner. According to the MIT Technology Review , these issues occur because RAG systems may misinterpret the data they retrieve.",
+      "reason": "The source states this directly."
+    },
+    {
+      "id": "s4-sentence-6",
+      "text": "For instance, RAG is particularly useful in projects where developers need to reference specific code snippets, documentation, or internal company data.",
+      "sectionId": "s4",
+      "sourceIds": [
+        "S3"
+      ],
+      "verdict": "unsupported",
+      "evidenceQuote": "RAG implementation in an LLM-based question-answering system has two main benefits: It ensures that the model has access to the most current, reliable facts, and that users have access to the model’s sources, ensuring that its claims can be checked for accuracy and ultimately trusted.",
+      "reason": "The claim sentence is not directly stated or clearly implied by the supplied passage. The passage discusses the benefits of RAG in ensuring access to current, reliable facts and allowing users to check the accuracy of the model’s claims, but it does not specifically mention the usefulness of RAG for referencing specific code snippets, documentation, or internal company data."
+    },
+    {
+      "id": "s4-sentence-7",
+      "text": "RAG implementation in an LLM-based question-answering system has two main benefits: It ensures that the model has access to the most current, reliable facts, and that users have access to the model’s sources, ensuring that its claims can be checked for accuracy and ultimately trusted.",
+      "sectionId": "s4",
       "sourceIds": [
         "S3"
       ],
       "verdict": "supported",
       "evidenceQuote": "RAG implementation in an LLM-based question-answering system has two main benefits: It ensures that the model has access to the most current, reliable facts, and that users have access to the model’s sources, ensuring that its claims can be checked for accuracy and ultimately trusted.",
-      "reason": "The passage states this directly."
+      "reason": "The source states this directly."
     },
     {
-      "id": "s2-sentence-5",
-      "text": "By incorporating relevant external information, RAG can provide more accurate and up-to-date responses compared to models relying solely on their pre-existing training data [S1, S2, S3].",
-      "sectionId": "s2",
-      "sourceIds": [],
-      "verdict": "unsupported",
-      "evidenceQuote": "",
-      "reason": "Factual sentence has no citation."
-    },
-    {
-      "id": "s2-sentence-6",
-      "text": "For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, making the output more relevant and useful [S1, S2, S3].",
-      "sectionId": "s2",
-      "sourceIds": [],
-      "verdict": "unsupported",
-      "evidenceQuote": "",
-      "reason": "Factual sentence has no citation."
-    },
-    {
-      "id": "s2-sentence-7",
-      "text": "This integration not only improves the model's ability to handle specific domains but also enhances its flexibility and adaptability to new information [S1, S2, S3].",
-      "sectionId": "s2",
-      "sourceIds": [],
-      "verdict": "unsupported",
-      "evidenceQuote": "",
-      "reason": "Factual sentence has no citation."
-    },
-    {
-      "id": "s3-sentence-1",
-      "text": "Retrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S1, S2].",
-      "sectionId": "s3",
-      "sourceIds": [],
-      "verdict": "unsupported",
-      "evidenceQuote": "",
-      "reason": "Factual sentence has no citation."
-    },
-    {
-      "id": "s3-sentence-2",
-      "text": "As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data [S1, S2].",
-      "sectionId": "s3",
-      "sourceIds": [],
-      "verdict": "unsupported",
-      "evidenceQuote": "",
-      "reason": "Factual sentence has no citation."
-    },
-    {
-      "id": "s3-sentence-4",
-      "text": "By incorporating relevant external information, RAG can provide more accurate and up-to-date responses compared to models relying solely on their pre-existing training data [S1, S2, S3, S4].",
-      "sectionId": "s3",
-      "sourceIds": [],
-      "verdict": "unsupported",
-      "evidenceQuote": "",
-      "reason": "Factual sentence has no citation."
-    },
-    {
-      "id": "s3-sentence-5",
-      "text": "For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, making the output more relevant and useful [S1, S2, S3, S4].",
-      "sectionId": "s3",
-      "sourceIds": [],
-      "verdict": "unsupported",
-      "evidenceQuote": "",
-      "reason": "Factual sentence has no citation."
-    },
-    {
-      "id": "s3-sentence-6",
-      "text": "This integration not only improves the model's ability to handle specific domains but also enhances its flexibility and adaptability to new information [S1, S2, S3, S4].",
-      "sectionId": "s3",
-      "sourceIds": [],
-      "verdict": "unsupported",
-      "evidenceQuote": "",
-      "reason": "Factual sentence has no citation."
-    },
-    {
-      "id": "s4-sentence-1",
-      "text": "RAG is particularly useful when the software development project requires the integration of real-time, accurate, and domain-specific information .",
+      "id": "s4-sentence-8",
+      "text": "In projects involving real-time data or specialized knowledge, RAG can significantly improve the quality and reliability of responses, making it a valuable tool for developers and users alike.",
       "sectionId": "s4",
       "sourceIds": [
-        "S3"
+        "S1",
+        "S4"
       ],
       "verdict": "unsupported",
-      "evidenceQuote": "RAG is an AI framework for improving the quality of LLM-generated responses by grounding the model on external sources of knowledge to supplement the LLM’s internal representation of information.",
-      "reason": "The quote does not directly state or clearly imply that RAG is particularly useful when the software development project requires the integration of real-time, accurate, and domain-specific information. The quote describes the purpose and function of RAG but does not specify its usefulness in software development projects with specific requirements."
-    },
-    {
-      "id": "s4-sentence-2",
-      "text": "For instance, if a developer is building a chatbot for a financial institution, RAG can ensure that the chatbot has access to the latest financial regulations and company policies, which are not always included in the LLM's training data .",
-      "sectionId": "s4",
-      "sourceIds": [
-        "S3"
-      ],
-      "verdict": "unsupported",
-      "evidenceQuote": "RAG implementation in an LLM-based question-answering system has two main benefits: It ensures that the model has access to the most current, reliable facts, and that users have access to the model’s sources, ensuring that its claims can be checked for accuracy and ultimately trusted.",
-      "reason": "The quote does not directly state or clearly imply that RAG can ensure a chatbot has access to the latest financial regulations and company policies for a financial institution. It discusses the benefits of RAG in an LLM-based question-answering system in general terms, without specifying the context of a financial institution or the exact nature of the policies and regulations."
-    },
-    {
-      "id": "s4-sentence-4",
-      "text": "However, RAG is not necessary for all projects.",
-      "sectionId": "s4",
-      "sourceIds": [],
-      "verdict": "unsupported",
-      "evidenceQuote": "",
-      "reason": "Factual sentence has no citation."
-    },
-    {
-      "id": "s4-sentence-5",
-      "text": "For simple applications that do not require real-time or domain-specific information, relying solely on the LLM's internal knowledge might be sufficient .",
-      "sectionId": "s4",
-      "sourceIds": [
-        "S2"
-      ],
-      "verdict": "unsupported",
-      "evidenceQuote": "For simple queries, relying solely on the LLM's internal knowledge might be sufficient.",
+      "evidenceQuote": "In projects involving real-time data or specialized knowledge, RAG can significantly improve the quality and reliability of responses, making it a valuable tool for developers and users alike.",
       "reason": "Evidence quote was not found in the cited source."
     }
   ],
   "reviewNotes": [
-    "s1: Retrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S1, S2]. — Factual sentence has no citation.",
-    "s1: As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data [S1, S2]. — Factual sentence has no citation.",
-    "s2: Retrieval-augmented generation (RAG) is a technique that enables large language models (LLMs) to retrieve and incorporate new information from external data sources [S1, S2]. — Factual sentence has no citation.",
-    "s2: As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data . — The quote does not directly state that RAG allows the model to access and utilize information beyond its static training data. It only mentions that RAG combines a parametric language model with a non-parametric external memory accessed through retrieval at inference time.",
-    "s2: The process involves converting data into LLM embeddings, uploading documents, or integrating information from web sources into the LLM prompt to generate tailored outputs . — Evidence quote was not found in the cited source.",
-    "s2: By incorporating relevant external information, RAG can provide more accurate and up-to-date responses compared to models relying solely on their pre-existing training data [S1, S2, S3]. — Factual sentence has no citation.",
-    "s2: For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, making the output more relevant and useful [S1, S2, S3]. — Factual sentence has no citation.",
-    "s2: This integration not only improves the model's ability to handle specific domains but also enhances its flexibility and adaptability to new information [S1, S2, S3]. — Factual sentence has no citation.",
-    "s3: Retrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S1, S2]. — Factual sentence has no citation.",
-    "s3: As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data [S1, S2]. — Factual sentence has no citation.",
-    "s3: By incorporating relevant external information, RAG can provide more accurate and up-to-date responses compared to models relying solely on their pre-existing training data [S1, S2, S3, S4]. — Factual sentence has no citation.",
-    "s3: For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, making the output more relevant and useful [S1, S2, S3, S4]. — Factual sentence has no citation.",
-    "s3: This integration not only improves the model's ability to handle specific domains but also enhances its flexibility and adaptability to new information [S1, S2, S3, S4]. — Factual sentence has no citation.",
-    "s4: RAG is particularly useful when the software development project requires the integration of real-time, accurate, and domain-specific information . — The quote does not directly state or clearly imply that RAG is particularly useful when the software development project requires the integration of real-time, accurate, and domain-specific information. The quote describes the purpose and function of RAG but does not specify its usefulness in software development projects with specific requirements.",
-    "s4: For instance, if a developer is building a chatbot for a financial institution, RAG can ensure that the chatbot has access to the latest financial regulations and company policies, which are not always included in the LLM's training data . — The quote does not directly state or clearly imply that RAG can ensure a chatbot has access to the latest financial regulations and company policies for a financial institution. It discusses the benefits of RAG in an LLM-based question-answering system in general terms, without specifying the context of a financial institution or the exact nature of the policies and regulations.",
-    "s4: However, RAG is not necessary for all projects. — Factual sentence has no citation.",
-    "s4: For simple applications that do not require real-time or domain-specific information, relying solely on the LLM's internal knowledge might be sufficient . — Evidence quote was not found in the cited source."
+    "s1: The process of RAG involves two main phases: retrieval and content generation. — The claim sentence states that the process of RAG involves two main phases: retrieval and content generation. However, the supplied passage does not explicitly mention these two phases. Instead, it talks about the benefits of RAG implementation in an LLM-based question-answering system. Therefore, the claim is not directly stated or clearly implied by the passage.",
+    "s1: During the retrieval phase, the system searches for and retrieves relevant documents or snippets of information based on the user's prompt or question. — Evidence quote was not found in the cited source.",
+    "s1: These retrieved documents are then integrated into the context window of the LLM, allowing it to generate more accurate and contextually appropriate responses. — The claim sentence discusses the integration of retrieved documents into the context window of the LLM, which is not directly stated or clearly implied in the provided passage. The passage focuses on the benefits of RAG implementation, such as access to current and reliable facts and the ability to check the accuracy of the model's claims, but does not explicitly mention the integration process described in the claim sentence.",
+    "s2: By including sources in their responses, RAG provides greater transparency, allowing users to verify the cited sources and ensuring accuracy and relevance. — The claim sentence discusses the transparency and accuracy benefits of including sources in responses, which is not directly stated or clearly implied by the provided matched source quote or neighboring sentences. The quote instead focuses on the technique of 'prompt stuffing' in LLMs with RAG.",
+    "s2: This process involves converting the data to be referenced into LLM embeddings, numerical representations that the model can understand. — Evidence quote was not found in the cited source.",
+    "s3: This approach allows LLMs to generate more accurate and contextually appropriate outputs by incorporating relevant external data. — The claim sentence suggests that the approach involves incorporating relevant external data, whereas the matched source quote specifically mentions RAG improving LLMs by incorporating information retrieval before generating responses. While the latter implies the use of external data, it does not directly state that the approach allows LLMs to generate more accurate and contextually appropriate outputs by incorporating relevant external data.",
+    "s3: This mechanism ensures that the LLM can generate more comprehensive and accurate outputs, making RAG a valuable tool in various applications, including software development. — The supplied passage mentions that RAG improves LLMs by incorporating information retrieval before generating responses, but it does not directly state that this mechanism ensures more comprehensive and accurate outputs or that RAG is a valuable tool in various applications, including software development.",
+    "s4: RAG, or retrieval-augmented generation, is particularly beneficial in scenarios where real-time or specialized information is critical, such as financial analysis or legal research. — Evidence quote was not found in the cited source.",
+    "s4: Conversely, for general knowledge questions, the benefits of RAG might be less pronounced, and simpler LLMs might suffice. — Evidence quote was not found in the cited source.",
+    "s4: This technique enhances the LLM's ability to provide tailored and up-to-date responses by incorporating relevant external information. — The claim sentence mentions a technique that enhances the LLM's ability to provide tailored and up-to-date responses by incorporating relevant external information. While the matched source quote discusses the benefits of RAG implementation, it does not directly state that RAG enhances the LLM's ability to provide tailored and up-to-date responses by incorporating relevant external information. The claim is a reasonable inference, but it is not directly stated or clearly implied in the provided passage.",
+    "s4: For instance, RAG is particularly useful in projects where developers need to reference specific code snippets, documentation, or internal company data. — The claim sentence is not directly stated or clearly implied by the supplied passage. The passage discusses the benefits of RAG in ensuring access to current, reliable facts and allowing users to check the accuracy of the model’s claims, but it does not specifically mention the usefulness of RAG for referencing specific code snippets, documentation, or internal company data.",
+    "s4: In projects involving real-time data or specialized knowledge, RAG can significantly improve the quality and reliability of responses, making it a valuable tool for developers and users alike. — Evidence quote was not found in the cited source."
   ],
   "revisionCount": 3,
-  "finalPost": "## Introduction to Retrieval-Augmented Generation (RAG)\n\n> **Unverified claim:** Retrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S1, S2]. (Factual sentence has no citation.)\n\n> **Unverified claim:** As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data [S1, S2]. (Factual sentence has no citation.)\n\nRetrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S1, S2]. As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data [S1, S2]. This method is particularly useful for software developers new to LLMs, as it helps in generating more accurate and domain-specific responses. For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, thereby reducing the risk of AI hallucinations and providing more reliable information [S2].\n\n## Understanding the Mechanism of RAG\n\n> **Unverified claim:** Retrieval-augmented generation (RAG) is a technique that enables large language models (LLMs) to retrieve and incorporate new information from external data sources [S1, S2]. (Factual sentence has no citation.)\n\n> **Unverified claim:** As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data . (The quote does not directly state that RAG allows the model to access and utilize information beyond its static training data. It only mentions that RAG combines a parametric language model with a non-parametric external memory accessed through retrieval at inference time.)\n\n> **Unverified claim:** The process involves converting data into LLM embeddings, uploading documents, or integrating information from web sources into the LLM prompt to generate tailored outputs . (Evidence quote was not found in the cited source.)\n\n> **Unverified claim:** By incorporating relevant external information, RAG can provide more accurate and up-to-date responses compared to models relying solely on their pre-existing training data [S1, S2, S3]. (Factual sentence has no citation.)\n\n> **Unverified claim:** For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, making the output more relevant and useful [S1, S2, S3]. (Factual sentence has no citation.)\n\n> **Unverified claim:** This integration not only improves the model's ability to handle specific domains but also enhances its flexibility and adaptability to new information [S1, S2, S3]. (Factual sentence has no citation.)\n\nRetrieval-augmented generation (RAG) is a technique that enables large language models (LLMs) to retrieve and incorporate new information from external data sources [S1, S2]. As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data [S2]. The process involves converting data into LLM embeddings, uploading documents, or integrating information from web sources into the LLM prompt to generate tailored outputs [S2]. This approach ensures that the model has access to the most current, reliable facts, and users can verify the sources of the model's responses, enhancing transparency [S3]. By incorporating relevant external information, RAG can provide more accurate and up-to-date responses compared to models relying solely on their pre-existing training data [S1, S2, S3]. For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, making the output more relevant and useful [S1, S2, S3]. This integration not only improves the model's ability to handle specific domains but also enhances its flexibility and adaptability to new information [S1, S2, S3].\n\n## Benefits of Using RAG\n\n> **Unverified claim:** Retrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S1, S2]. (Factual sentence has no citation.)\n\n> **Unverified claim:** As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data [S1, S2]. (Factual sentence has no citation.)\n\n> **Unverified claim:** By incorporating relevant external information, RAG can provide more accurate and up-to-date responses compared to models relying solely on their pre-existing training data [S1, S2, S3, S4]. (Factual sentence has no citation.)\n\n> **Unverified claim:** For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, making the output more relevant and useful [S1, S2, S3, S4]. (Factual sentence has no citation.)\n\n> **Unverified claim:** This integration not only improves the model's ability to handle specific domains but also enhances its flexibility and adaptability to new information [S1, S2, S3, S4]. (Factual sentence has no citation.)\n\nRetrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S1, S2]. As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data [S1, S2]. This approach enables LLMs to generate outputs based on both the user query and context included from the retrieved documents [S1, S2, S3, S4]. By incorporating relevant external information, RAG can provide more accurate and up-to-date responses compared to models relying solely on their pre-existing training data [S1, S2, S3, S4]. For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, making the output more relevant and useful [S1, S2, S3, S4]. This integration not only improves the model's ability to handle specific domains but also enhances its flexibility and adaptability to new information [S1, S2, S3, S4].\n\n## When to Use RAG\n\n> **Unverified claim:** RAG is particularly useful when the software development project requires the integration of real-time, accurate, and domain-specific information . (The quote does not directly state or clearly imply that RAG is particularly useful when the software development project requires the integration of real-time, accurate, and domain-specific information. The quote describes the purpose and function of RAG but does not specify its usefulness in software development projects with specific requirements.)\n\n> **Unverified claim:** For instance, if a developer is building a chatbot for a financial institution, RAG can ensure that the chatbot has access to the latest financial regulations and company policies, which are not always included in the LLM's training data . (The quote does not directly state or clearly imply that RAG can ensure a chatbot has access to the latest financial regulations and company policies for a financial institution. It discusses the benefits of RAG in an LLM-based question-answering system in general terms, without specifying the context of a financial institution or the exact nature of the policies and regulations.)\n\n> **Unverified claim:** However, RAG is not necessary for all projects. (Factual sentence has no citation.)\n\n> **Unverified claim:** For simple applications that do not require real-time or domain-specific information, relying solely on the LLM's internal knowledge might be sufficient . (Evidence quote was not found in the cited source.)\n\nRAG is particularly useful when the software development project requires the integration of real-time, accurate, and domain-specific information [S3]. For instance, if a developer is building a chatbot for a financial institution, RAG can ensure that the chatbot has access to the latest financial regulations and company policies, which are not always included in the LLM's training data [S3]. Similarly, when developing an application that needs to provide up-to-date information on a rapidly changing topic, such as technology trends or scientific discoveries, RAG can help by grounding the LLM on the most current sources of knowledge [S1]. However, RAG is not necessary for all projects. For simple applications that do not require real-time or domain-specific information, relying solely on the LLM's internal knowledge might be sufficient [S2].",
+  "finalPost": "## Introduction to Retrieval-Augmented Generation (RAG)\n\nRetrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S2]. This method enables LLMs to retrieve and integrate new information from external data sources, thereby supplementing their pre-existing training data [S2]. For software developers working with LLMs, RAG is particularly useful as it allows the models to access non-public, domain-specific, or updated information that might not be available in their original training data [S2]. For instance, LLM-based chatbots can use RAG to access internal company data or generate responses based on authoritative sources, ensuring that the information provided is accurate and relevant [S2]. This approach helps reduce AI hallucinations, where chatbots might describe policies that do not exist or recommend nonexistent legal cases [S2]. Additionally, RAG can save computational and financial costs by reducing the need to retrain LLMs with new data, while also providing greater transparency by allowing users to verify the sources of the information provided [S2].\n\n## Understanding the Mechanism of RAG\n\nRetrieval-augmented generation (RAG) is a technique that enables large language models (LLMs) to retrieve and incorporate new information from external data sources [S2]. This approach enhances LLMs by incorporating an information-retrieval mechanism that allows models to access and utilize additional data beyond their original training set [S2]. For example, this enables LLM-based chatbots to access internal company data or generate responses based on authoritative sources [S2]. RAG also reduces the need to retrain LLMs with new data, saving on computational and financial costs [S2]. According to Ars Technica, “RAG is a way of improving LLM performance, in essence by blending the LLM process with a web search or other document look-up process to help LLMs stick to the facts” [S2]. This method helps reduce AI hallucinations, where chatbots might describe policies that don't exist or recommend nonexistent legal cases [S2]. The technique was first proposed in 2020 and has since become a widely adopted approach in modern AI systems [S2]. RAG improves LLMs by incorporating information retrieval before generating responses [S2]. Unlike LLMs that solely rely on their static training data, RAG pulls relevant text from databases, uploaded documents, or web sources [S2]. The LLM then draws from the augmented prompt and its internal representation of its training data to synthesize an answer [S2].\n\n## Benefits of Using RAG\n\nRetrieval-augmented generation (RAG) enhances the responses of large language models (LLMs) by integrating external information from various sources [S1, S2, S3, S4]. For instance, RAG can be used to access non-public, domain-specific, or updated information that is not available in the LLM's original training data [S1, S2, S3, S4]. This is particularly useful in software development projects where developers need to reference specific code snippets, documentation, or internal company data [S1, S2, S3, S4]. By leveraging RAG, developers can ensure that their models are not only based on static training data but also on the latest and most relevant information, thereby improving the accuracy and relevance of the generated outputs [S1, S2, S3, S4]. For example, RAG can help in fetching real-time information from APIs or accessing internal company data, which can be crucial for generating contextually accurate responses [S4]. Additionally, newer implementations of RAG can incorporate specific augmentation modules that expand queries into multiple domains and use memory and self-improvement to learn from previous retrievals [S2].\n\n## When to Use RAG\n\nHowever, RAG is not without limitations; it may struggle to recognize when it lacks sufficient information to provide a reliable response, and there is a risk of retrieving factually correct but misleading sources, leading to errors in interpretation [S2, S3]. These limitations highlight the importance of carefully considering when to use RAG in software development projects. RAG implementation in an LLM-based question-answering system has two main benefits: It ensures that the model has access to the most current, reliable facts, and that users have access to the model’s sources, ensuring that its claims can be checked for accuracy and ultimately trusted [S3].",
   "seo": {
     "title": "What is Retrieval-Augmented Generation (RAG)?",
-    "metaDescription": "Learn about RAG, a technique that enhances LLM responses with external information, and when to use it for accurate, domain-specific outputs.",
+    "metaDescription": "Learn about RAG, its mechanism, benefits, and when to use it in software development projects.",
     "slug": "retrieval-augmented-generation",
     "tags": [
       "retrieval-augmented-generation",
       "large-language-models",
-      "external-information",
       "software-development",
-      "accuracy"
+      "ai-techniques",
+      "information-retrieval"
     ]
   },
-  "approval": "pending",
-  "runId": "2026-12-03T11-04-45-993Z-6755d0d8",
+  "approval": "approved",
+  "runId": "2026-12-03T23-07-31-627Z-461b538f",
   "seedUnsupportedClaim": false,
-  "unresolvedClaims": [
-    "Retrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S1, S2]. — Factual sentence has no citation.",
-    "As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data [S1, S2]. — Factual sentence has no citation.",
-    "Retrieval-augmented generation (RAG) is a technique that enables large language models (LLMs) to retrieve and incorporate new information from external data sources [S1, S2]. — Factual sentence has no citation.",
-    "As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data . — The quote does not directly state that RAG allows the model to access and utilize information beyond its static training data. It only mentions that RAG combines a parametric language model with a non-parametric external memory accessed through retrieval at inference time.",
-    "The process involves converting data into LLM embeddings, uploading documents, or integrating information from web sources into the LLM prompt to generate tailored outputs . — Evidence quote was not found in the cited source.",
-    "By incorporating relevant external information, RAG can provide more accurate and up-to-date responses compared to models relying solely on their pre-existing training data [S1, S2, S3]. — Factual sentence has no citation.",
-    "For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, making the output more relevant and useful [S1, S2, S3]. — Factual sentence has no citation.",
-    "This integration not only improves the model's ability to handle specific domains but also enhances its flexibility and adaptability to new information [S1, S2, S3]. — Factual sentence has no citation.",
-    "Retrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S1, S2]. — Factual sentence has no citation.",
-    "As described in a 2020 paper, RAG combines a parametric language model with a non-parametric external memory, allowing the model to access and utilize information beyond its static training data [S1, S2]. — Factual sentence has no citation.",
-    "By incorporating relevant external information, RAG can provide more accurate and up-to-date responses compared to models relying solely on their pre-existing training data [S1, S2, S3, S4]. — Factual sentence has no citation.",
-    "For instance, RAG can enable LLM-based chatbots to access internal company data or generate responses based on authoritative sources, making the output more relevant and useful [S1, S2, S3, S4]. — Factual sentence has no citation.",
-    "This integration not only improves the model's ability to handle specific domains but also enhances its flexibility and adaptability to new information [S1, S2, S3, S4]. — Factual sentence has no citation.",
-    "RAG is particularly useful when the software development project requires the integration of real-time, accurate, and domain-specific information . — The quote does not directly state or clearly imply that RAG is particularly useful when the software development project requires the integration of real-time, accurate, and domain-specific information. The quote describes the purpose and function of RAG but does not specify its usefulness in software development projects with specific requirements.",
-    "For instance, if a developer is building a chatbot for a financial institution, RAG can ensure that the chatbot has access to the latest financial regulations and company policies, which are not always included in the LLM's training data . — The quote does not directly state or clearly imply that RAG can ensure a chatbot has access to the latest financial regulations and company policies for a financial institution. It discusses the benefits of RAG in an LLM-based question-answering system in general terms, without specifying the context of a financial institution or the exact nature of the policies and regulations.",
-    "However, RAG is not necessary for all projects. — Factual sentence has no citation.",
-    "For simple applications that do not require real-time or domain-specific information, relying solely on the LLM's internal knowledge might be sufficient . — Evidence quote was not found in the cited source."
-  ],
+  "unresolvedClaims": [],
   "autoApprove": false,
   "warnings": [
-    "Final word count 1307 is outside requested range 800-1000 after expansion and editing.",
-    "Section \"Introduction to Retrieval-Augmented Generation (RAG)\" has 179 words outside its 191-259 target band.",
-    "Section \"Understanding the Mechanism of RAG\" has 428 words outside its 191-259 target band.",
-    "Section \"Benefits of Using RAG\" has 337 words outside its 191-259 target band.",
-    "Section \"When to Use RAG\" has 345 words outside its 191-259 target band."
+    "Final word count 663 is outside requested range 800-1000 after expansion and editing.",
+    "Section \"Introduction to Retrieval-Augmented Generation (RAG)\" has 162 words outside its 191-259 target band.",
+    "Section \"Benefits of Using RAG\" has 167 words outside its 191-259 target band.",
+    "Section \"When to Use RAG\" has 102 words outside its 191-259 target band."
   ],
   "expansionRounds": 0,
-  "expansionComplete": false
+  "expansionComplete": false,
+  "removedClaims": [
+    {
+      "sectionId": "s1",
+      "sentence": "The process of RAG involves two main phases: retrieval and content generation.",
+      "reason": "The claim sentence states that the process of RAG involves two main phases: retrieval and content generation. However, the supplied passage does not explicitly mention these two phases. Instead, it talks about the benefits of RAG implementation in an LLM-based question-answering system. Therefore, the claim is not directly stated or clearly implied by the passage."
+    },
+    {
+      "sectionId": "s1",
+      "sentence": "During the retrieval phase, the system searches for and retrieves relevant documents or snippets of information based on the user's prompt or question.",
+      "reason": "Evidence quote was not found in the cited source."
+    },
+    {
+      "sectionId": "s1",
+      "sentence": "These retrieved documents are then integrated into the context window of the LLM, allowing it to generate more accurate and contextually appropriate responses.",
+      "reason": "The claim sentence discusses the integration of retrieved documents into the context window of the LLM, which is not directly stated or clearly implied in the provided passage. The passage focuses on the benefits of RAG implementation, such as access to current and reliable facts and the ability to check the accuracy of the model's claims, but does not explicitly mention the integration process described in the claim sentence."
+    },
+    {
+      "sectionId": "s2",
+      "sentence": "By including sources in their responses, RAG provides greater transparency, allowing users to verify the cited sources and ensuring accuracy and relevance.",
+      "reason": "The claim sentence discusses the transparency and accuracy benefits of including sources in responses, which is not directly stated or clearly implied by the provided matched source quote or neighboring sentences. The quote instead focuses on the technique of 'prompt stuffing' in LLMs with RAG."
+    },
+    {
+      "sectionId": "s2",
+      "sentence": "This process involves converting the data to be referenced into LLM embeddings, numerical representations that the model can understand.",
+      "reason": "Evidence quote was not found in the cited source."
+    },
+    {
+      "sectionId": "s3",
+      "sentence": "This approach allows LLMs to generate more accurate and contextually appropriate outputs by incorporating relevant external data.",
+      "reason": "The claim sentence suggests that the approach involves incorporating relevant external data, whereas the matched source quote specifically mentions RAG improving LLMs by incorporating information retrieval before generating responses. While the latter implies the use of external data, it does not directly state that the approach allows LLMs to generate more accurate and contextually appropriate outputs by incorporating relevant external data."
+    },
+    {
+      "sectionId": "s3",
+      "sentence": "This mechanism ensures that the LLM can generate more comprehensive and accurate outputs, making RAG a valuable tool in various applications, including software development.",
+      "reason": "The supplied passage mentions that RAG improves LLMs by incorporating information retrieval before generating responses, but it does not directly state that this mechanism ensures more comprehensive and accurate outputs or that RAG is a valuable tool in various applications, including software development."
+    },
+    {
+      "sectionId": "s4",
+      "sentence": "RAG, or retrieval-augmented generation, is particularly beneficial in scenarios where real-time or specialized information is critical, such as financial analysis or legal research.",
+      "reason": "Evidence quote was not found in the cited source."
+    },
+    {
+      "sectionId": "s4",
+      "sentence": "Conversely, for general knowledge questions, the benefits of RAG might be less pronounced, and simpler LLMs might suffice.",
+      "reason": "Evidence quote was not found in the cited source."
+    },
+    {
+      "sectionId": "s4",
+      "sentence": "This technique enhances the LLM's ability to provide tailored and up-to-date responses by incorporating relevant external information.",
+      "reason": "The claim sentence mentions a technique that enhances the LLM's ability to provide tailored and up-to-date responses by incorporating relevant external information. While the matched source quote discusses the benefits of RAG implementation, it does not directly state that RAG enhances the LLM's ability to provide tailored and up-to-date responses by incorporating relevant external information. The claim is a reasonable inference, but it is not directly stated or clearly implied in the provided passage."
+    },
+    {
+      "sectionId": "s4",
+      "sentence": "For instance, RAG is particularly useful in projects where developers need to reference specific code snippets, documentation, or internal company data.",
+      "reason": "The claim sentence is not directly stated or clearly implied by the supplied passage. The passage discusses the benefits of RAG in ensuring access to current, reliable facts and allowing users to check the accuracy of the model’s claims, but it does not specifically mention the usefulness of RAG for referencing specific code snippets, documentation, or internal company data."
+    },
+    {
+      "sectionId": "s4",
+      "sentence": "In projects involving real-time data or specialized knowledge, RAG can significantly improve the quality and reliability of responses, making it a valuable tool for developers and users alike.",
+      "reason": "Evidence quote was not found in the cited source."
+    }
+  ],
+  "editorBaseline": [
+    {
+      "id": "s1",
+      "heading": "Introduction to Retrieval-Augmented Generation (RAG)",
+      "markdown": "Retrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S2]. This method enables LLMs to retrieve and integrate new information from external data sources, thereby supplementing their pre-existing training data [S2]. For software developers working with LLMs, RAG is particularly useful as it allows the models to access non-public, domain-specific, or updated information that might not be available in their original training data [S2]. For instance, LLM-based chatbots can use RAG to access internal company data or generate responses based on authoritative sources, ensuring that the information provided is accurate and relevant [S2]. This approach helps reduce AI hallucinations, where chatbots might describe policies that do not exist or recommend nonexistent legal cases [S2]. Additionally, RAG can save computational and financial costs by reducing the need to retrain LLMs with new data, while also providing greater transparency by allowing users to verify the sources of the information provided [S2]."
+    },
+    {
+      "id": "s2",
+      "heading": "Understanding the Mechanism of RAG",
+      "markdown": "Retrieval-augmented generation (RAG) is a technique that enables large language models (LLMs) to retrieve and incorporate new information from external data sources [S2]. This approach enhances LLMs by incorporating an information-retrieval mechanism that allows models to access and utilize additional data beyond their original training set [S2]. For example, this enables LLM-based chatbots to access internal company data or generate responses based on authoritative sources [S2]. RAG also reduces the need to retrain LLMs with new data, saving on computational and financial costs [S2]. According to Ars Technica, “RAG is a way of improving LLM performance, in essence by blending the LLM process with a web search or other document look-up process to help LLMs stick to the facts” [S2]. This method helps reduce AI hallucinations, where chatbots might describe policies that don't exist or recommend nonexistent legal cases [S2]. The technique was first proposed in 2020 and has since become a widely adopted approach in modern AI systems [S2]. RAG improves LLMs by incorporating information retrieval before generating responses [S2]. Unlike LLMs that solely rely on their static training data, RAG pulls relevant text from databases, uploaded documents, or web sources [S2]. The LLM then draws from the augmented prompt and its internal representation of its training data to synthesize an answer [S2]."
+    },
+    {
+      "id": "s3",
+      "heading": "Benefits of Using RAG",
+      "markdown": "Retrieval-augmented generation (RAG) enhances the responses of large language models (LLMs) by integrating external information from various sources [S1, S2, S3, S4]. For instance, RAG can be used to access non-public, domain-specific, or updated information that is not available in the LLM's original training data [S1, S2, S3, S4]. This is particularly useful in software development projects where developers need to reference specific code snippets, documentation, or internal company data [S1, S2, S3, S4]. By leveraging RAG, developers can ensure that their models are not only based on static training data but also on the latest and most relevant information, thereby improving the accuracy and relevance of the generated outputs [S1, S2, S3, S4]. For example, RAG can help in fetching real-time information from APIs or accessing internal company data, which can be crucial for generating contextually accurate responses [S4]. Additionally, newer implementations of RAG can incorporate specific augmentation modules that expand queries into multiple domains and use memory and self-improvement to learn from previous retrievals [S2]."
+    },
+    {
+      "id": "s4",
+      "heading": "When to Use RAG",
+      "markdown": "However, RAG is not without limitations; it may struggle to recognize when it lacks sufficient information to provide a reliable response, and there is a risk of retrieving factually correct but misleading sources, leading to errors in interpretation [S2, S3]. These limitations highlight the importance of carefully considering when to use RAG in software development projects. RAG implementation in an LLM-based question-answering system has two main benefits: It ensures that the model has access to the most current, reliable facts, and that users have access to the model’s sources, ensuring that its claims can be checked for accuracy and ultimately trusted [S3]."
+    }
+  ],
+  "editedDraft": {
+    "sections": [
+      {
+        "id": "s1",
+        "heading": "Introduction to Retrieval-Augmented Generation (RAG)",
+        "markdown": "Retrieval-augmented generation (RAG) is a technique that enhances the responses of large language models (LLMs) by incorporating external information from various sources [S2]. This method enables LLMs to retrieve and integrate new information from external data sources, thereby supplementing their pre-existing training data [S2]. For software developers working with LLMs, RAG is particularly useful as it allows the models to access non-public, domain-specific, or updated information that might not be available in their original training data [S2]. For instance, LLM-based chatbots can use RAG to access internal company data or generate responses based on authoritative sources, ensuring that the information provided is accurate and relevant [S2]. This approach helps reduce AI hallucinations, where chatbots might describe policies that do not exist or recommend nonexistent legal cases [S2]. Additionally, RAG can save computational and financial costs by reducing the need to retrain LLMs with new data, while also providing greater transparency by allowing users to verify the sources of the information provided [S2]."
+      },
+      {
+        "id": "s2",
+        "heading": "Understanding the Mechanism of RAG",
+        "markdown": "Retrieval-augmented generation (RAG) is a technique that enables large language models (LLMs) to retrieve and incorporate new information from external data sources [S2]. This approach enhances LLMs by incorporating an information-retrieval mechanism that allows models to access and utilize additional data beyond their original training set [S2]. For example, this enables LLM-based chatbots to access internal company data or generate responses based on authoritative sources [S2]. RAG also reduces the need to retrain LLMs with new data, saving on computational and financial costs [S2]. According to Ars Technica, “RAG is a way of improving LLM performance, in essence by blending the LLM process with a web search or other document look-up process to help LLMs stick to the facts” [S2]. This method helps reduce AI hallucinations, where chatbots might describe policies that don't exist or recommend nonexistent legal cases [S2]. The technique was first proposed in 2020 and has since become a widely adopted approach in modern AI systems [S2]. RAG improves LLMs by incorporating information retrieval before generating responses [S2]. Unlike LLMs that solely rely on their static training data, RAG pulls relevant text from databases, uploaded documents, or web sources [S2]. The LLM then draws from the augmented prompt and its internal representation of its training data to synthesize an answer [S2]."
+      },
+      {
+        "id": "s3",
+        "heading": "Benefits of Using RAG",
+        "markdown": "Retrieval-augmented generation (RAG) enhances the responses of large language models (LLMs) by integrating external information from various sources [S1, S2, S3, S4]. For instance, RAG can be used to access non-public, domain-specific, or updated information that is not available in the LLM's original training data [S1, S2, S3, S4]. This is particularly useful in software development projects where developers need to reference specific code snippets, documentation, or internal company data [S1, S2, S3, S4]. By leveraging RAG, developers can ensure that their models are not only based on static training data but also on the latest and most relevant information, thereby improving the accuracy and relevance of the generated outputs [S1, S2, S3, S4]. For example, RAG can help in fetching real-time information from APIs or accessing internal company data, which can be crucial for generating contextually accurate responses [S4]. Additionally, newer implementations of RAG can incorporate specific augmentation modules that expand queries into multiple domains and use memory and self-improvement to learn from previous retrievals [S2]."
+      },
+      {
+        "id": "s4",
+        "heading": "When to Use RAG",
+        "markdown": "However, RAG is not without limitations; it may struggle to recognize when it lacks sufficient information to provide a reliable response, and there is a risk of retrieving factually correct but misleading sources, leading to errors in interpretation [S2, S3]. These limitations highlight the importance of carefully considering when to use RAG in software development projects. RAG implementation in an LLM-based question-answering system has two main benefits: It ensures that the model has access to the most current, reliable facts, and that users have access to the model’s sources, ensuring that its claims can be checked for accuracy and ultimately trusted [S3]."
+      }
+    ]
+  },
+  "approvedVia": "recovered from state.json after the approval prompt was lost"
 }

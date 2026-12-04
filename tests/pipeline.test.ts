@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import path from 'node:path';
 import { buildGraph } from '../src/graph.js';
 import { edit } from '../src/agents/editor.js';
-import { expandDraft, findCrossSectionDuplicates, prepareDraft } from '../src/agents/writer.js';
+import { expandDraft, findCrossSectionDuplicates, prepareDraft, refillShortSections } from '../src/agents/writer.js';
 import { removeUnsupportedAtCap, verifyEditedSections } from '../src/agents/removal.js';
 import { factCheck } from '../src/agents/factchecker.js';
 import { requestApproval } from '../src/approval.js';
@@ -128,10 +128,49 @@ describe('offline pipeline', () => {
     ]);
   });
 
+  it('renumbers cited sources by first appearance in text and references', () => {
+    const state = baseState();
+    const second: Source = { ...fixtureSource, id: 'S2', title: 'Second cited fixture', url: 'https://fixture.invalid/second' };
+    const unused: Source = { ...fixtureSource, id: 'S3', title: 'Unused fixture', url: 'https://fixture.invalid/unused' };
+    state.sources = [fixtureSource, second, unused];
+    state.seo.title = 'Renumbered citations';
+    state.finalPost = 'Second source first [S2]. Then the first source [S1].';
+    const post = assemblePost(state);
+    expect(post).toContain('Second source first [S1]. Then the first source [S2].');
+    expect(post).toContain('- [S1] Second cited fixture — https://fixture.invalid/second');
+    expect(post).toContain('- [S2] Clearly fake test fixture — https://fixture.invalid/fake-test-only');
+    expect(post).not.toContain('Unused fixture');
+    expect(validateCitations(post, state.sources)).toEqual([]);
+  });
+
   it('parses multi-id and adjacent citations and keeps trailing citations with their sentence', () => {
     expect([...parseCitations('[S1, S2] [S1,S2] [S1, S2, S3] [S1][S2]')]).toEqual(['S1', 'S2', 'S3']);
     expect(splitSentences('First data. [S1, S2] Second data [S2].')).toEqual(['First data. [S1, S2]', 'Second data [S2].']);
     expect(splitSentences('data . [S1]')).toEqual(['data. [S1]']);
+  });
+
+  it('keeps only citations whose quoted source entails the sentence', async () => {
+    const state = baseState();
+    state.sources = [
+      fixtureSource,
+      { ...fixtureSource, id: 'S2', title: 'Second fake source', url: 'https://fixture.invalid/second' },
+      { ...fixtureSource, id: 'S3', title: 'Unmatching fake source', url: 'https://fixture.invalid/third', text: 'Unrelated source text with no matching sample claim for this check.' },
+    ];
+    state.draft.sections = [{ id: 's1', heading: 'Facts', markdown: 'The sample project tests verify a sample claim Alpha [S1, S2, S3]. Another sample project tests verify a sample claim Beta [S1, S2].' }];
+    mocks.jsonCall.mockImplementation(async (role: string, _prompt: string, user: string) => {
+      if (role !== 'factchecker') throw new Error(`Unexpected role ${role}`);
+      const input = JSON.parse(user) as { claimSentence?: string; sourceId?: string; sentences?: { sentenceId: string; text: string }[] };
+      if (input.claimSentence) return { entailed: input.claimSentence.includes('Alpha') && input.sourceId === 'S2', reason: 'Only source S2 directly supports Alpha.' };
+      return { sentences: input.sentences!.map((sentence) => ({ ...sentence, factual: true, verdict: 'supported', sourceIds: ['S1', 'S2', 'S3'], evidenceQuote: evidence, reason: 'Quote from the fixture.' })) };
+    });
+    const result = await factCheck(state);
+    expect(result.claims[0].sourceIds).toEqual(['S2']);
+    expect(result.claims[0].verdict).toBe('supported');
+    expect(result.claims[1].sourceIds).toEqual([]);
+    expect(result.claims[1].verdict).toBe('unsupported');
+    expect(result.draft.sections[0].markdown).toContain('Alpha [S2].');
+    expect(result.draft.sections[0].markdown).toContain('Beta.');
+    expect(result.draft.sections[0].markdown).not.toContain('Beta [S1');
   });
 
   it('accepts multi-id citation forms during sentence-level checks', async () => {
@@ -152,6 +191,7 @@ describe('offline pipeline', () => {
     const result = await factCheck(state);
     expect(result.claims).toHaveLength(4);
     expect(result.claims.every((claim) => claim.verdict === 'supported')).toBe(true);
+    expect(splitSentences(result.draft.sections[0].markdown).every((sentence) => parseCitations(sentence).size <= 2)).toBe(true);
   });
 
   it('normalizes citation markers, spacing, curly punctuation, and case in quotes', () => {
@@ -197,6 +237,14 @@ describe('offline pipeline', () => {
     const prepared = await prepareDraft(state);
     expect(findCrossSectionDuplicates(prepared.draft.sections)).toHaveLength(0);
     expect(mocks.writerUsers.some((user) => user.includes('Do not repeat these sentences'))).toBe(true);
+  });
+
+  it('detects near-duplicate sentences across different sections by token overlap', () => {
+    const sections: DraftSection[] = [
+      { id: 's1', heading: 'First', markdown: 'This tool helps teams monitor system alerts quickly [S1].' },
+      { id: 's2', heading: 'Second', markdown: 'This tool helps teams track system alerts quickly [S1].' },
+    ];
+    expect(findCrossSectionDuplicates(sections)).toEqual([{ sectionId: 's2', sentence: 'This tool helps teams track system alerts quickly [S1].' }]);
   });
 
   it('deletes unsupported sentences at the cap and records their reason', async () => {
@@ -293,6 +341,32 @@ describe('offline pipeline', () => {
     expect(marked.finalPost).not.toContain('fabricated by editor');
   });
 
+  it('refills a short section once and removes failing refill sentences', async () => {
+    const state = baseState();
+    state.brief = { audience: 'test', tone: 'plain', minWords: 100, maxWords: 100 };
+    state.outline.sections = [{ id: 's1', heading: 'Sample topic', goal: '', keyClaims: [], sourceIds: ['S1'] }];
+    state.draft.sections = [{ id: 's1', heading: 'Sample topic', markdown: 'A short lead-in names the topic [S1].' }];
+    state.removedClaims = [{ sectionId: 's1', sentence: 'A removed fact from earlier.', reason: 'Unsupported.' }];
+    const writerRequests: string[] = [];
+    mocks.jsonCall.mockImplementation(async (role: string, _prompt: string, user: string) => {
+      if (role === 'writer') {
+        writerRequests.push(user);
+        return { markdown: 'This section covers sample project testing [S1]. The sample project tests verify a sample claim [S1]. An unsupported refill addition has no citation.' };
+      }
+      if (role !== 'factchecker') throw new Error(`Unexpected role ${role}`);
+      const input = JSON.parse(user) as { claimSentence?: string; sentences?: { sentenceId: string; text: string }[] };
+      if (input.claimSentence) return { entailed: true, reason: 'Directly stated in the fake source.' };
+      return { sentences: input.sentences!.map((sentence) => ({ ...sentence, factual: true, verdict: 'supported', sourceIds: ['S1'], evidenceQuote: evidence, reason: 'Fixture quote.' })) };
+    });
+    const output = await refillShortSections(state);
+    expect(writerRequests).toHaveLength(1);
+    expect(writerRequests[0]).toContain('A removed fact from earlier.');
+    expect(output.draft.sections[0].markdown).toContain('The sample project tests verify a sample claim [S1].');
+    expect(splitSentences(output.draft.sections[0].markdown)[0]).toBe('This section covers sample project testing [S1].');
+    expect(output.draft.sections[0].markdown).not.toContain('unsupported refill addition');
+    expect(output.removedClaims).toContainEqual({ sectionId: 's1', sentence: 'An unsupported refill addition has no citation.', reason: 'Factual sentence has no citation.' });
+  });
+
   it('expands short sections no more than twice each', async () => {
     const state = baseState();
     state.brief = { audience: 'test', tone: 'plain', minWords: 100, maxWords: 140 };
@@ -373,13 +447,14 @@ describe('offline pipeline', () => {
     expect(output.claims[0].reason).toBe('citation points to the wrong source');
   });
 
-  it('keeps final headings at level two', () => {
+  it('keeps final headings at level two with exactly one H1 title', () => {
     const state = baseState();
     state.seo.title = 'Test title';
-    state.finalPost = '## Section one\n\nText.';
+    state.finalPost = '## Test title\n\n### Section one\n\nText.';
     const post = assemblePost(state);
-    expect(post).toContain('## Test title');
-    expect([...post.matchAll(/^#{1,6}\s/gm)].every((match) => match[0] === '## ')).toBe(true);
+    const headings = [...post.matchAll(/^#{1,6}\s.*$/gm)].map((match) => match[0]);
+    expect(headings).toEqual(['# Test title', '## Section one', '## References']);
+    expect(headings.filter((heading) => heading.startsWith('# '))).toHaveLength(1);
   });
 
   it('validates SEO and sanitizes slugs deterministically', () => {

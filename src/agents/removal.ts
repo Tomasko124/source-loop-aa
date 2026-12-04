@@ -44,12 +44,25 @@ export async function verifyEditedSections(state: BlogState) {
   if (!changed.length) return {};
   const result = await factCheck({ ...state, draft: { sections: changed } });
   const failed = new Set(result.claims.filter((claim) => claim.verdict !== 'supported').map((claim) => claim.sectionId));
-  if (!failed.size) return {};
-  const sections = edited.map((section) => failed.has(section.id) ? baseline.find((item) => item.id === section.id) ?? section : section);
+  const checkedSections = new Map(result.draft.sections.map((section) => [section.id, section]));
+  const sections = edited.map((section) => {
+    if (failed.has(section.id)) return baseline.find((item) => item.id === section.id) ?? section;
+    const originalChanged = changed.find((item) => item.id === section.id);
+    const checked = checkedSections.get(section.id);
+    if (!originalChanged || !checked) return section;
+    let markdown = section.markdown;
+    const originalSentences = splitSentences(originalChanged.markdown);
+    const checkedSentences = splitSentences(checked.markdown);
+    originalSentences.forEach((sentence, index) => { markdown = markdown.replace(sentence, checkedSentences[index] ?? sentence); });
+    return { ...section, markdown };
+  });
+  const warnings = failed.size
+    ? [...state.warnings, ...[...failed].map((id) => `Editor changes in section "${id}" failed final verification; restored pre-edit text.`)]
+    : state.warnings;
   return {
     draft: { sections },
     editedDraft: { sections },
     finalPost: sections.map((section) => `## ${section.heading}\n\n${section.markdown}`).join('\n\n'),
-    warnings: [...state.warnings, ...[...failed].map((id) => `Editor changes in section "${id}" failed final verification; restored pre-edit text.`)],
+    warnings,
   };
 }

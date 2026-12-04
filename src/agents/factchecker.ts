@@ -3,14 +3,30 @@ import { jsonCall } from '../llm.js';
 import { deduplicateClaims, guardEvidence, parseCitations, quoteMatchesSource, splitSentences } from '../guards.js';
 import { loadPrompt } from '../prompts.js';
 import { selectChunks } from '../retrieval.js';
-import type { BlogState, Claim } from '../state.js';
+import type { BlogState, Claim, DraftSection, Source } from '../state.js';
+
 const schema = z.object({ sentences: z.array(z.object({ sentenceId: z.string(), text: z.string(), factual: z.boolean(), verdict: z.enum(['supported', 'partially_supported', 'unsupported']), sourceIds: z.array(z.string()), evidenceQuote: z.string(), reason: z.string() })) });
 const entailmentSchema = z.object({ entailed: z.boolean(), reason: z.string() });
 const quoteGuardReason = 'Evidence quote was not found in the cited source.';
 const citationIds = (sentence: string) => [...parseCitations(sentence)];
 
+function replaceSentenceCitations(section: DraftSection, sentence: string, ids: string[]) {
+  const withoutCitations = sentence.replace(/\[\s*S\d+(?:\s*[, ]\s*S\d+)*\s*\]/gi, '').trim().replace(/\s+([.!?])/g, '$1');
+  const punctuation = withoutCitations.match(/[.!?]+["'’”)]*$/u)?.[0] ?? '';
+  const text = punctuation ? withoutCitations.slice(0, -punctuation.length).trimEnd() : withoutCitations;
+  const replacement = `${text}${ids.length ? ` [${ids.join(', ')}]` : ''}${punctuation}`;
+  return { ...section, markdown: section.markdown.replace(sentence, replacement) };
+}
+
+function sourceContext(source: Source, quote: string) {
+  const sentences = splitSentences(source.text);
+  const index = sentences.findIndex((sentence) => quoteMatchesSource(quote, sentence));
+  return sentences.slice(Math.max(0, index - 1), index + 2).join(' ');
+}
+
 export async function factCheck(state: BlogState) {
   const claims: Claim[] = [];
+  const updatedSections = state.draft.sections.map((section) => ({ ...section }));
   const basePrompt = await loadPrompt('factchecker');
   for (const section of state.draft.sections) {
     const sentences = splitSectionSentences(section.markdown);
@@ -46,7 +62,9 @@ export async function factCheck(state: BlogState) {
         continue;
       }
       if (!answer?.factual) {
-        claim = { ...claim, verdict: 'unsupported', evidenceQuote: '', reason: claim.reason || 'Sentence is factual and requires verification.' };
+        const updated = updatedSections.find((item) => item.id === section.id)!;
+        Object.assign(updated, replaceSentenceCitations(updated, sentence, []));
+        claim = { ...claim, sourceIds: [], verdict: 'unsupported', evidenceQuote: '', reason: claim.reason || 'Sentence is factual and requires verification.' };
         claims.push(claim);
         continue;
       }
@@ -60,22 +78,34 @@ export async function factCheck(state: BlogState) {
       const finalQuoteGuard = guardEvidence([claim], citedSources)[0];
       if (finalQuoteGuard.verdict === 'unsupported') {
         const matchesAnotherSource = state.sources.some((source) => !citedSentenceIds.includes(source.id) && quoteMatchesSource(claim.evidenceQuote, source.text));
-        claim = { ...finalQuoteGuard, reason: matchesAnotherSource ? 'citation points to the wrong source' : finalQuoteGuard.reason };
-        claims.push(claim);
+        const reason = matchesAnotherSource ? 'citation points to the wrong source' : finalQuoteGuard.reason;
+        const updated = updatedSections.find((item) => item.id === section.id)!;
+        Object.assign(updated, replaceSentenceCitations(updated, sentence, []));
+        claims.push({ ...finalQuoteGuard, sourceIds: [], reason });
         continue;
       }
-      const matchedSource = citedSources.find((source) => quoteMatchesSource(claim.evidenceQuote, source.text));
-      const sourceSentences = matchedSource ? splitSentences(matchedSource.text) : [];
-      const quoteIndex = sourceSentences.findIndex((sourceSentence) => quoteMatchesSource(claim.evidenceQuote, sourceSentence));
-      const surroundingPassage = sourceSentences.slice(Math.max(0, quoteIndex - 1), quoteIndex + 2).join(' ');
-      const entailment = await jsonCall<z.infer<typeof entailmentSchema>>(
-        'factchecker',
-        'Decide whether the claim sentence is directly stated or clearly implied by the supplied passage. Return JSON exactly: {"entailed": true|false, "reason": "..."}.',
-        JSON.stringify({ claimSentence: sentence, matchedSourceQuote: claim.evidenceQuote, neighbouringSourceSentences: surroundingPassage }),
-        entailmentSchema,
-        { temperature: 0 },
-      );
-      if (!entailment.entailed) claim = { ...claim, verdict: 'unsupported', reason: entailment.reason || 'The source quote does not entail this sentence.' };
+      const matchingSources = citedSentenceIds.map((id) => citedSources.find((source) => source.id === id)).filter((source): source is Source => source !== undefined && quoteMatchesSource(claim.evidenceQuote, source.text));
+      const verifiedSourceIds: string[] = [];
+      let entailmentReason = '';
+      for (const source of matchingSources) {
+        const entailment = await jsonCall<z.infer<typeof entailmentSchema>>(
+          'factchecker',
+          'Decide whether the claim sentence is directly stated or clearly implied by the supplied passage. Return JSON exactly: {"entailed": true|false, "reason": "..."}.',
+          JSON.stringify({ claimSentence: sentence, sourceId: source.id, matchedSourceQuote: claim.evidenceQuote, neighbouringSourceSentences: sourceContext(source, claim.evidenceQuote) }),
+          entailmentSchema,
+          { temperature: 0 },
+        );
+        if (entailment.entailed) verifiedSourceIds.push(source.id);
+        else entailmentReason ||= entailment.reason;
+        if (verifiedSourceIds.length === 2) break;
+      }
+      const updated = updatedSections.find((item) => item.id === section.id)!;
+      Object.assign(updated, replaceSentenceCitations(updated, sentence, verifiedSourceIds));
+      if (!verifiedSourceIds.length) {
+        claim = { ...claim, sourceIds: [], verdict: 'unsupported', reason: entailmentReason || 'No cited source both contains the quote and entails this sentence.' };
+      } else {
+        claim = { ...claim, sourceIds: verifiedSourceIds };
+      }
       claims.push(claim);
     }
   }
@@ -84,6 +114,7 @@ export async function factCheck(state: BlogState) {
   const revisionCount = failures.length ? state.revisionCount + 1 : state.revisionCount;
   const capReached = failures.length > 0 && state.revisionCount >= Number(process.env.MAX_REVISIONS ?? 2);
   return {
+    draft: { sections: updatedSections },
     claims: guarded,
     revisionCount,
     reviewNotes: failures.map((claim) => `${claim.sectionId}: ${claim.text} — ${claim.reason}`),

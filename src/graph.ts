@@ -1,7 +1,7 @@
 import { StateGraph, START, END } from '@langchain/langgraph';
 import { research } from './agents/researcher.js';
 import { outline } from './agents/outliner.js';
-import { prepareDraft, writeDraft } from './agents/writer.js';
+import { prepareDraft, refillShortSections, writeDraft } from './agents/writer.js';
 import { removeUnsupportedAtCap, verifyEditedSections } from './agents/removal.js';
 import { factCheck } from './agents/factchecker.js';
 import { edit } from './agents/editor.js';
@@ -19,6 +19,7 @@ export function buildGraph(trace: LocalTrace) {
     .addNode('draft_quality_agent', wrap('draft_quality_agent', 'writer', prepareDraft))
     .addNode('factchecker_agent', wrap('factchecker_agent', 'factchecker', factCheck))
     .addNode('removal_agent', wrap('removal_agent', 'system', removeUnsupportedAtCap))
+    .addNode('refill_agent', wrap('refill_agent', 'writer', refillShortSections))
     .addNode('editor_agent', wrap('editor_agent', 'editor', edit))
     .addNode('seo_agent', wrap('seo_agent', 'seo', seo))
     .addEdge(START, 'researcher_agent')
@@ -31,7 +32,8 @@ export function buildGraph(trace: LocalTrace) {
       if (!failed) return 'editor_agent';
       return s.revisionCount <= Number(process.env.MAX_REVISIONS ?? 2) ? 'writer_agent' : 'removal_agent';
     }, { writer_agent: 'writer_agent', removal_agent: 'removal_agent', editor_agent: 'editor_agent' })
-    .addEdge('removal_agent', 'editor_agent')
+    .addEdge('removal_agent', 'refill_agent')
+    .addEdge('refill_agent', 'editor_agent')
     .addNode('verify_editor_agent', wrap('verify_editor_agent', 'factchecker', verifyEditedSections))
     .addEdge('editor_agent', 'verify_editor_agent')
     .addEdge('verify_editor_agent', 'seo_agent')
