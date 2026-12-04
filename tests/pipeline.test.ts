@@ -458,7 +458,8 @@ describe('offline pipeline', () => {
     state.draft = removal.draft;
     state.unresolvedClaims = removal.unresolvedClaims;
     state.removedClaims = removal.removedClaims;
-    mocks.textCall.mockResolvedValue(body);
+    const bodyKeepingClaim = `Unresolved test claim. ${Array(47).fill('word').join(' ')}`;
+    mocks.textCall.mockResolvedValue(bodyKeepingClaim);
     const marked = await edit(state);
     expect(marked.finalPost).toContain('Unresolved test claim. [unverified: No support.]');
     expect(marked.finalPost).not.toContain('fabricated by editor');
