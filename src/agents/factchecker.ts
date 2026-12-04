@@ -1,21 +1,33 @@
 import { z } from 'zod';
 import { jsonCall } from '../llm.js';
-import { deduplicateClaims, guardEvidence, parseCitations, quoteMatchesSource, splitSentences } from '../guards.js';
+import { deduplicateClaims, guardEvidence, parseCitations, quoteMatchesSource, sixWordShingleOverlap, splitSentences, stripInlineUnverifiedMarker } from '../guards.js';
 import { loadPrompt } from '../prompts.js';
 import { selectChunks } from '../retrieval.js';
-import type { BlogState, Claim, DraftSection, Source } from '../state.js';
+import type { BlogState, Claim, DraftSection, RemovedClaim, Source } from '../state.js';
 
 const schema = z.object({ sentences: z.array(z.object({ sentenceId: z.string(), text: z.string(), factual: z.boolean(), verdict: z.enum(['supported', 'partially_supported', 'unsupported']), sourceIds: z.array(z.string()), evidenceQuote: z.string(), reason: z.string() })) });
+const rewriteSchema = z.object({ markdown: z.string() });
 const entailmentSchema = z.object({ entailed: z.boolean(), reason: z.string() });
 const quoteGuardReason = 'Evidence quote was not found in the cited source.';
 const citationIds = (sentence: string) => [...parseCitations(sentence)];
 
-function replaceSentenceCitations(section: DraftSection, sentence: string, ids: string[]) {
-  const withoutCitations = sentence.replace(/\[\s*S\d+(?:\s*[, ]\s*S\d+)*\s*\]/gi, '').trim().replace(/\s+([.!?])/g, '$1');
+function formatSentenceWithCitations(sentence: string, ids: string[]) {
+  const withoutCitations = stripInlineUnverifiedMarker(sentence).replace(/\[\s*S\d+(?:\s*[, ]\s*S\d+)*\s*\]/gi, '').trim().replace(/\s+([.!?])/g, '$1');
   const punctuation = withoutCitations.match(/[.!?]+["'’”)]*$/u)?.[0] ?? '';
   const text = punctuation ? withoutCitations.slice(0, -punctuation.length).trimEnd() : withoutCitations;
-  const replacement = `${text}${ids.length ? ` [${ids.join(', ')}]` : ''}${punctuation}`;
-  return { ...section, markdown: section.markdown.replace(sentence, replacement) };
+  return `${text}${ids.length ? ` [${ids.join(', ')}]` : ''}${punctuation}`;
+}
+
+function replaceSentenceCitations(section: DraftSection, sentence: string, ids: string[]) {
+  return { ...section, markdown: section.markdown.replace(sentence, formatSentenceWithCitations(sentence, ids)) };
+}
+
+function replaceSentence(section: DraftSection, original: string, rewritten: string, ids: string[]) {
+  return { ...section, markdown: section.markdown.replace(original, formatSentenceWithCitations(rewritten, ids)) };
+}
+
+function removeSentence(section: DraftSection, sentence: string) {
+  return { ...section, markdown: section.markdown.replace(sentence, '').replace(/[ \t]{2,}/g, ' ').replace(/\n\s*\n\s*\n/g, '\n\n').trim() };
 }
 
 function sourceContext(source: Source, quote: string) {
@@ -24,10 +36,34 @@ function sourceContext(source: Source, quote: string) {
   return sentences.slice(Math.max(0, index - 1), index + 2).join(' ');
 }
 
+function cleanSentence(sentence: string) {
+  return stripInlineUnverifiedMarker(sentence).replace(/\[\s*S\d+(?:\s*[, ]\s*S\d+)*\s*\]/gi, '').trim().replace(/\s+([.!?])/g, '$1');
+}
+
+async function checkEntailment(sentence: string, quote: string, sources: Source[]) {
+  const verified: string[] = [];
+  let reason = '';
+  for (const source of sources) {
+    const entailment = await jsonCall<z.infer<typeof entailmentSchema>>(
+      'factchecker',
+      'Decide whether the claim sentence is directly stated or clearly implied by the supplied passage. Return JSON exactly: {"entailed": true|false, "reason": "..."}.',
+      JSON.stringify({ claimSentence: sentence, sourceId: source.id, matchedSourceQuote: quote, neighbouringSourceSentences: sourceContext(source, quote) }),
+      entailmentSchema,
+      { temperature: 0 },
+    );
+    if (entailment.entailed) verified.push(source.id);
+    else reason ||= entailment.reason;
+    if (verified.length === 2) break;
+  }
+  return { verified, reason };
+}
+
 export async function factCheck(state: BlogState) {
   const claims: Claim[] = [];
+  const removedClaims: RemovedClaim[] = [...state.removedClaims];
   const updatedSections = state.draft.sections.map((section) => ({ ...section }));
   const basePrompt = await loadPrompt('factchecker');
+  const writerPrompt = await loadPrompt('writer');
   for (const section of state.draft.sections) {
     const sentences = splitSectionSentences(section.markdown);
     if (!sentences.length) continue;
@@ -41,6 +77,7 @@ export async function factCheck(state: BlogState) {
     let nonFactualCount = 0;
     for (let index = 0; index < sentences.length; index += 1) {
       const sentence = sentences[index];
+      if (index === 0 && cleanSentence(sentence) === `${section.heading} is the focus of this section.`) continue;
       const sentenceId = `${section.id}-sentence-${index + 1}`;
       const answer = byId.get(sentenceId);
       const acceptedAsNonFactual = answer?.factual === false && nonFactualCount < nonFactualLimit;
@@ -49,7 +86,7 @@ export async function factCheck(state: BlogState) {
       const citedSentenceIds = citationIds(sentence);
       let claim: Claim = {
         id: sentenceId,
-        text: sentence.replace(/\[\s*S\d+(?:\s*[, ]\s*S\d+)*\s*\]/gi, '').trim().replace(/\s+([.!?])/g, '$1'),
+        text: cleanSentence(sentence),
         sectionId: section.id,
         sourceIds: citedSentenceIds,
         verdict: answer?.factual === true ? answer.verdict : 'unsupported',
@@ -85,19 +122,45 @@ export async function factCheck(state: BlogState) {
         continue;
       }
       const matchingSources = citedSentenceIds.map((id) => citedSources.find((source) => source.id === id)).filter((source): source is Source => source !== undefined && quoteMatchesSource(claim.evidenceQuote, source.text));
-      const verifiedSourceIds: string[] = [];
-      let entailmentReason = '';
-      for (const source of matchingSources) {
-        const entailment = await jsonCall<z.infer<typeof entailmentSchema>>(
-          'factchecker',
-          'Decide whether the claim sentence is directly stated or clearly implied by the supplied passage. Return JSON exactly: {"entailed": true|false, "reason": "..."}.',
-          JSON.stringify({ claimSentence: sentence, sourceId: source.id, matchedSourceQuote: claim.evidenceQuote, neighbouringSourceSentences: sourceContext(source, claim.evidenceQuote) }),
-          entailmentSchema,
-          { temperature: 0 },
-        );
-        if (entailment.entailed) verifiedSourceIds.push(source.id);
-        else entailmentReason ||= entailment.reason;
-        if (verifiedSourceIds.length === 2) break;
+      const initialCheck = await checkEntailment(sentence, claim.evidenceQuote, matchingSources);
+      let verifiedSourceIds = initialCheck.verified;
+      let entailmentReason = initialCheck.reason;
+      if (verifiedSourceIds.length) {
+        const citedTexts = state.sources.filter((source) => verifiedSourceIds.includes(source.id)).map((source) => source.text).join('\n');
+        if (sixWordShingleOverlap(sentence, citedTexts) >= 0.5) {
+          const rewrite = await jsonCall<z.infer<typeof rewriteSchema>>(
+            'writer',
+            `${writerPrompt}\n\nFor this one sentence, paraphrase it in your own words while keeping exactly the same fact and citation. Do not copy any sentence or example from the passages. Return only the rewritten sentence.`,
+            JSON.stringify({ task: 'Paraphrase this sentence to eliminate verbatim overlap while preserving its fact and citation.', sectionId: section.id, sentence, sourcePassages: passages.filter((passage) => verifiedSourceIds.includes(passage.sourceId)).map(({ sourceId, text }) => ({ sourceId, text })) }),
+            rewriteSchema,
+          );
+          const rewrittenSentences = splitSentences(rewrite.markdown).map(stripInlineUnverifiedMarker).filter(Boolean);
+          const rewritten = rewrittenSentences.length === 1 ? rewrittenSentences[0] : '';
+          const rewrittenClaim = { ...claim, text: cleanSentence(rewritten), sourceIds: verifiedSourceIds };
+          const rewrittenQuoteGuard = rewritten ? guardEvidence([{ ...rewrittenClaim, verdict: 'supported' }], state.sources.filter((source) => verifiedSourceIds.includes(source.id)))[0] : undefined;
+          const rewrittenSources = state.sources.filter((source) => verifiedSourceIds.includes(source.id) && quoteMatchesSource(claim.evidenceQuote, source.text));
+          const rewrittenCheck = rewrittenQuoteGuard?.verdict === 'supported'
+            ? await checkEntailment(rewritten, claim.evidenceQuote, rewrittenSources)
+            : { verified: [], reason: 'Rewritten sentence failed the quote guard.' };
+          const rewrittenText = state.sources.filter((source) => rewrittenCheck.verified.includes(source.id)).map((source) => source.text).join('\n');
+          const overlapRemains = !rewritten || sixWordShingleOverlap(rewritten, rewrittenText) >= 0.5;
+          if (!rewritten || !rewrittenCheck.verified.length || overlapRemains) {
+            const reason = overlapRemains ? 'Sentence still overlaps the cited source after one paraphrase.' : rewrittenCheck.reason || 'Rewritten sentence failed quote or entailment verification.';
+            const updated = updatedSections.find((item) => item.id === section.id)!;
+            Object.assign(updated, removeSentence(updated, sentence));
+            const removedClaim = { ...claim, sourceIds: [], verdict: 'unsupported' as const, reason };
+            claims.push(removedClaim);
+            removedClaims.push({ sectionId: section.id, sentence: claim.text, reason });
+            continue;
+          }
+          verifiedSourceIds = rewrittenCheck.verified;
+          entailmentReason = rewrittenCheck.reason;
+          claim = { ...claim, text: cleanSentence(rewritten), sourceIds: verifiedSourceIds };
+          const updated = updatedSections.find((item) => item.id === section.id)!;
+          Object.assign(updated, replaceSentence(updated, sentence, rewritten, verifiedSourceIds));
+          claims.push(claim);
+          continue;
+        }
       }
       const updated = updatedSections.find((item) => item.id === section.id)!;
       Object.assign(updated, replaceSentenceCitations(updated, sentence, verifiedSourceIds));
@@ -116,11 +179,12 @@ export async function factCheck(state: BlogState) {
   return {
     draft: { sections: updatedSections },
     claims: guarded,
+    removedClaims: [...new Map(removedClaims.map((claim) => [claim.sentence, claim])).values()],
     revisionCount,
     reviewNotes: failures.map((claim) => `${claim.sectionId}: ${claim.text} — ${claim.reason}`),
     unresolvedClaims: capReached ? failures.map((claim) => `${claim.sectionId}: ${claim.text} — ${claim.reason}`) : [],
   };
 }
 function splitSectionSentences(markdown: string) {
-  return splitSentences(markdown);
+  return splitSentences(markdown).map(stripInlineUnverifiedMarker).filter(Boolean);
 }

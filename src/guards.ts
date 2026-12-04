@@ -1,7 +1,17 @@
 import type { BlogState, Claim, DraftSection, Source } from './state.js';
 
 export function normalizeForMatch(text: string): string {
-  return text.normalize('NFKC').replace(/\[\s*(?:S\d+(?:\s*[, ]\s*S\d+)*|\d+|citation needed|update)\s*\]/gi, ' ').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  return text.normalize('NFKC').replace(/\[\s*(?:S\d+(?:\s*[, ]\s*S\d+)*|\d+|citation needed|update|unverified:[^\]]*)\s*\]/gi, ' ').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+}
+export function stripInlineUnverifiedMarker(text: string) {
+  return text.replace(/\s*\[unverified:[^\]]*\]/gi, '').trim();
+}
+export function appendInlineUnverifiedMarker(body: string, sentence: string | undefined, reason: string) {
+  const marker = ` [unverified: ${reason.trim().slice(0, 100)}]`;
+  if (body.includes(marker)) return body;
+  if (!sentence) return `${body.trimEnd()}${marker}`;
+  const cleanSentence = stripInlineUnverifiedMarker(sentence);
+  return body.replace(sentence, `${cleanSentence}${marker}`);
 }
 export function parseCitations(sentence: string): Set<string> {
   const ids = new Set<string>();
@@ -70,7 +80,20 @@ export function deduplicateClaims(claims: Claim[]): Claim[] {
   const seen = new Set<string>();
   return claims.filter((claim) => { const key = normalizeForMatch(claim.text); if (seen.has(key)) return false; seen.add(key); return true; });
 }
-export const wordCount = (text: string) => (text.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? []).length;
+export const wordCount = (text: string) => (stripInlineUnverifiedMarker(text).match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? []).length;
+export function sixWordShingleOverlap(sentence: string, sourceText: string): number {
+  const words = (text: string) => (stripInlineUnverifiedMarker(text).replace(/\[\s*S\d+(?:\s*[, ]\s*S\d+)*\s*\]/gi, ' ').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(normalizeForMatch).filter(Boolean);
+  const shingles = (text: string) => {
+    const tokens = words(text);
+    const result = new Set<string>();
+    for (let index = 0; index <= tokens.length - 6; index += 1) result.add(tokens.slice(index, index + 6).join(' '));
+    return result;
+  };
+  const sentenceShingles = shingles(sentence);
+  if (!sentenceShingles.size) return 0;
+  const sourceShingles = shingles(sourceText);
+  return [...sentenceShingles].filter((shingle) => sourceShingles.has(shingle)).length / sentenceShingles.size;
+}
 export function validateCitations(text: string, sources: Source[]): string[] {
   const [body, references = ''] = text.split('## References');
   const found = parseCitations(body);
@@ -90,9 +113,16 @@ export function validateSeo(seo: { title: string; metaDescription: string; slug:
 export function sanitizeSlug(slug: string): string { return slug.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 export function markUnresolved(sections: DraftSection[], claims: Claim[]) {
   const failed = deduplicateClaims(claims.filter((claim) => claim.verdict !== 'supported'));
-  const markers = new Map<string, string[]>();
-  for (const claim of failed) markers.set(claim.sectionId, [...(markers.get(claim.sectionId) ?? []), `> **Unverified claim:** ${claim.text} (${claim.reason})`]);
-  return { sections: sections.map((section) => { const markerLines = markers.get(section.id) ?? []; const body = section.markdown.split('\n').filter((line) => !line.startsWith('> **Unverified claim:**')).join('\n').trimStart(); return { ...section, markdown: [...markerLines, body].filter(Boolean).join('\n\n') }; }), unresolved: failed.map((claim) => `${claim.text} — ${claim.reason}`) };
+  const bySection = new Map<string, Claim[]>();
+  for (const claim of failed) bySection.set(claim.sectionId, [...(bySection.get(claim.sectionId) ?? []), claim]);
+  return { sections: sections.map((section) => {
+    let body = section.markdown.split('\n').filter((line) => !line.startsWith('> **Unverified claim:**')).join('\n').trimStart();
+    for (const claim of bySection.get(section.id) ?? []) {
+      const target = splitSentences(body).find((sentence) => normalizeForMatch(sentence) === normalizeForMatch(claim.text));
+      body = appendInlineUnverifiedMarker(body, target, claim.reason);
+    }
+    return { ...section, markdown: body };
+  }), unresolved: failed.map((claim) => `${claim.text} — ${claim.reason}`) };
 }
 export function restoreUnverifiedMarkers(body: string, expectedSections: DraftSection[]) {
   let restored = body;

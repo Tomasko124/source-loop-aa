@@ -8,6 +8,15 @@ import type { BlogState, DraftSection, RemovedClaim } from '../state.js';
 
 const schema = z.object({ markdown: z.string().min(20) });
 
+export function validSectionLeadIn(markdown: string) {
+  const first = splitSentences(markdown)[0] ?? '';
+  return Boolean(first) && !/^(?:This|These|Additionally|However)\b/i.test(first);
+}
+
+function generatedLeadIn(heading: string) {
+  return `${heading} is the focus of this section.`;
+}
+
 export async function writeDraft(state: BlogState) {
   const sections: DraftSection[] = [...state.draft.sections];
   const flagged = new Set(state.claims.filter((claim) => claim.verdict !== 'supported').map((claim) => claim.sectionId));
@@ -17,19 +26,27 @@ export async function writeDraft(state: BlogState) {
     const sources = state.sources.filter((source) => section.sourceIds.includes(source.id));
     const chunks = selectChunks(`${section.heading} ${section.goal} ${section.keyClaims.join(' ')}`, sources, 4);
     const previousDraft = sections.find((item) => item.id === section.id)?.markdown ?? '';
-    const result = await jsonCall<z.infer<typeof schema>>('writer', await loadPrompt('writer'), JSON.stringify({ brief: state.brief, sectionWordTarget: sectionTarget, outline: section, sourcePassages: chunks.map(({ sourceId, text }) => ({ sourceId, text })), previousDraft, reviewNotes: state.reviewNotes }), schema);
+    const writerPrompt = await loadPrompt('writer');
+    const result = await jsonCall<z.infer<typeof schema>>('writer', writerPrompt, JSON.stringify({ brief: state.brief, sectionWordTarget: sectionTarget, outline: section, sourcePassages: chunks.map(({ sourceId, text }) => ({ sourceId, text })), previousDraft, reviewNotes: state.reviewNotes }), schema);
+    let markdown = result.markdown;
+    if (!validSectionLeadIn(markdown)) {
+      const correction = await jsonCall<z.infer<typeof schema>>('writer', writerPrompt, JSON.stringify({ task: `Rewrite the first sentence as a short lead-in that introduces the topic of "${section.heading}". It must not start with This, These, Additionally, or However. Preserve the rest of the section and its citations.`, outline: section, currentSectionBody: markdown, sectionWordTarget: sectionTarget, sourcePassages: chunks.map(({ sourceId, text }) => ({ sourceId, text })) }), schema);
+      markdown = validSectionLeadIn(correction.markdown)
+        ? correction.markdown
+        : [generatedLeadIn(section.heading), ...splitSentences(markdown).slice(1)].join(' ');
+    }
     const index = sections.findIndex((item) => item.id === section.id);
-    const item = { id: section.id, heading: section.heading, markdown: result.markdown };
+    const item = { id: section.id, heading: section.heading, markdown };
     if (index < 0) sections.push(item); else sections[index] = item;
   }
   return { draft: { sections: state.outline.sections.map((section) => sections.find((item) => item.id === section.id)!).filter(Boolean) } };
 }
 
 function sentenceTokens(sentence: string) {
-  const text = sentence.replace(/\[\s*S\d+(?:\s*[, ]\s*S\d+)*\s*\]/gi, '');
+  const text = sentence.replace(/\[\s*S\d+(?:\s*[, ]\s*S\d+)*\s*\]/gi, '').replace(/\s*\[unverified:[^\]]*\]/gi, '');
   return new Set((text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []));
 }
-function sentencesAreDuplicates(left: string, right: string) {
+export function sentencesAreDuplicates(left: string, right: string) {
   const leftKey = normalizeForMatch(left);
   if (leftKey && leftKey === normalizeForMatch(right)) return true;
   const leftTokens = sentenceTokens(left);
@@ -44,7 +61,7 @@ export function findCrossSectionDuplicates(sections: DraftSection[]) {
   const duplicates: { sectionId: string; sentence: string }[] = [];
   for (const section of sections) {
     for (const sentence of splitSentences(section.markdown)) {
-      if (seen.some((item) => item.sectionId !== section.id && sentencesAreDuplicates(item.sentence, sentence))) duplicates.push({ sectionId: section.id, sentence });
+      if (seen.some((item) => sentencesAreDuplicates(item.sentence, sentence))) duplicates.push({ sectionId: section.id, sentence });
       seen.push({ sectionId: section.id, sentence });
     }
   }
@@ -66,7 +83,7 @@ async function removeDuplicates(state: BlogState, input: DraftSection[]) {
   const target = (state.brief.minWords + state.brief.maxWords) / 2 / Math.max(sections.length, 1);
   for (const [sectionId, duplicates] of bySection) {
     const index = sections.findIndex((section) => section.id === sectionId);
-    sections[index].markdown = await reviseSection(state, sections[index], `Rewrite this later section once without repeating these sentences or their ideas:\n${duplicates.map((sentence) => `- ${sentence}`).join('\n')}`, target);
+    sections[index].markdown = splitSentences(sections[index].markdown).filter((sentence) => !duplicates.includes(sentence)).join(' ');
   }
   return removeRepeatedSentences(sections);
 }
@@ -89,12 +106,12 @@ function trimLongSections(sections: DraftSection[], target: number) {
   });
 }
 
-function removeRepeatedSentences(sections: DraftSection[]) {
-  const seen: { sectionId: string; sentence: string }[] = [];
+export function removeRepeatedSentences(sections: DraftSection[]) {
+  const seen: { sentence: string }[] = [];
   return sections.map((section) => ({ ...section, markdown: splitSentences(section.markdown).filter((sentence) => {
-    const duplicate = seen.some((item) => item.sectionId !== section.id && sentencesAreDuplicates(item.sentence, sentence));
+    const duplicate = seen.some((item) => sentencesAreDuplicates(item.sentence, sentence));
     if (duplicate) return false;
-    seen.push({ sectionId: section.id, sentence });
+    seen.push({ sentence });
     return true;
   }).join(' ') }));
 }
@@ -126,7 +143,8 @@ export async function refillShortSections(state: BlogState) {
   const removedClaims: RemovedClaim[] = [...state.removedClaims];
   const addedClaims: BlogState['claims'] = [];
   for (const section of sections) {
-    const body = section.markdown.split('\n').filter((line) => !line.startsWith('> **Unverified claim:**')).join('\n').trim();
+    const displayBody = section.markdown.split('\n').filter((line) => !line.startsWith('> **Unverified claim:**')).join('\n').trim();
+    const body = displayBody.replace(/\s*\[unverified:[^\]]*\]/gi, '').trim();
     if (wordCount(body) >= target * 0.6) continue;
     const outline = state.outline.sections.find((item) => item.id === section.id)!;
     const sources = state.sources.filter((source) => outline.sourceIds.includes(source.id));
@@ -149,7 +167,7 @@ export async function refillShortSections(state: BlogState) {
     const checkedSection = check.draft.sections[0];
     const acceptedSentences = splitSentences(checkedSection.markdown).filter((sentence) => !failedKeys.has(normalizeForMatch(sentence)));
     const markers = section.markdown.split('\n').filter((line) => line.startsWith('> **Unverified claim:**'));
-    section.markdown = [...markers, acceptedSentences.join(' '), body].filter(Boolean).join('\n\n');
+    section.markdown = [...markers, acceptedSentences.join(' '), displayBody].filter(Boolean).join('\n\n');
     addedClaims.push(...check.claims.filter((claim) => claim.verdict === 'supported'));
     removedClaims.push(...check.claims.filter((claim) => claim.verdict !== 'supported').map((claim) => ({ sectionId: section.id, sentence: claim.text, reason: claim.reason })));
   }

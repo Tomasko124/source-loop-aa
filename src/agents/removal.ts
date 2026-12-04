@@ -1,4 +1,4 @@
-import { normalizeForMatch, splitSentences, wordCount } from '../guards.js';
+import { appendInlineUnverifiedMarker, normalizeForMatch, splitSentences, wordCount } from '../guards.js';
 import type { BlogState, DraftSection, RemovedClaim } from '../state.js';
 import { factCheck } from './factchecker.js';
 
@@ -6,23 +6,20 @@ export async function removeUnsupportedAtCap(state: BlogState) {
   const removed: RemovedClaim[] = [...state.removedClaims];
   const unresolved: string[] = [];
   const sections = state.draft.sections.map((section) => {
-    let body = section.markdown.split('\n').filter((line) => !line.startsWith('> **Unverified claim:**')).join('\n').trimStart();
-    let markerLines = Array.from(new Set(section.markdown.split('\n').filter((line) => line.startsWith('> **Unverified claim:**'))));
+    let body = section.markdown.split('\n').filter((line) => !line.startsWith('> **Unverified claim:**')).join('\n').trim();
     for (const claim of state.claims.filter((item) => item.sectionId === section.id && item.verdict !== 'supported')) {
       const sentences = splitSentences(body);
       const target = sentences.find((sentence) => normalizeForMatch(sentence) === normalizeForMatch(claim.text));
       const remaining = target ? sentences.filter((sentence) => sentence !== target).join(' ') : body;
-      const marker = `> **Unverified claim:** ${claim.text} (${claim.reason})`;
       if (target && wordCount(remaining) >= 60) {
         body = remaining;
-        markerLines = markerLines.filter((line) => line !== marker);
         removed.push({ sectionId: section.id, sentence: claim.text, reason: claim.reason });
         continue;
       }
+      body = appendInlineUnverifiedMarker(body, target, claim.reason);
       unresolved.push(`${claim.text} — ${claim.reason}`);
-      if (!markerLines.includes(marker)) markerLines.push(marker);
     }
-    return { ...section, markdown: [...markerLines, body].filter(Boolean).join('\n\n') };
+    return { ...section, markdown: body };
   });
   return {
     draft: { sections },
