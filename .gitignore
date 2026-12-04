@@ -3,3 +3,6 @@ node_modules/
 dist/
 coverage/
 .dyad/
+corpus/*.md
+!corpus/README.md
+output/*/state.json

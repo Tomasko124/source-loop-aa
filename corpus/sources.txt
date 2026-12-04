@@ -1,0 +1,9 @@
+https://en.wikipedia.org/wiki/Retrieval-augmented_generation
+https://en.wikipedia.org/wiki/Large_language_model
+https://en.wikipedia.org/wiki/Hallucination_(artificial_intelligence)
+https://en.wikipedia.org/wiki/Information_retrieval
+https://en.wikipedia.org/wiki/Vector_database
+https://en.wikipedia.org/wiki/Fine-tuning_(deep_learning)
+https://research.ibm.com/blog/retrieval-augmented-generation-RAG
+https://arstechnica.com/ai/2024/06/can-a-technology-called-rag-keep-ai-models-from-making-stuff-up/
+https://arxiv.org/abs/2005.11401
