@@ -8,6 +8,7 @@
   },
   "scripts": {
     "pipeline": "tsx src/cli.ts",
+    "approve": "tsx scripts/approve.ts",
     "fetch-source": "tsx scripts/fetch-source.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

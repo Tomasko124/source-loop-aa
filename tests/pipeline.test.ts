@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import path from 'node:path';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { buildGraph } from '../src/graph.js';
 import { edit } from '../src/agents/editor.js';
 import { expandDraft, findCrossSectionDuplicates, prepareDraft, refillShortSections } from '../src/agents/writer.js';
 import { removeUnsupportedAtCap, verifyEditedSections } from '../src/agents/removal.js';
 import { factCheck } from '../src/agents/factchecker.js';
-import { requestApproval } from '../src/approval.js';
+import { applySavedDecision, approvalPromptFailureMessage, requestApproval, requestApprovalSafely, saveDraft } from '../src/approval.js';
 import { assemblePost, citations, deduplicateClaims, guardEvidence, markUnresolved, normalizeForMatch, parseCitations, sanitizeSlug, splitSentences, validateCitations, validateSeo } from '../src/guards.js';
 import { chunkText, loadCorpus, selectChunks } from '../src/retrieval.js';
 import { LocalTrace } from '../src/trace.js';
@@ -300,6 +302,47 @@ describe('offline pipeline', () => {
     await expect(requestApproval(ask, [], [])).resolves.toEqual({ decision: 'approve', feedback: '' });
     expect(ask).toHaveBeenCalledTimes(2);
     expect(ask.mock.calls[1][0]).toContain('Please enter approve');
+  });
+
+  it('keeps the saved draft and prints the separate approval command on EOF', async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'sourceloop-approval-'));
+    try {
+      const state = baseState();
+      state.seo.slug = 'test-slug';
+      const post = '# Test title\n\n## Section\n';
+      const draftPath = await saveDraft(directory, state, post);
+      let printed = '';
+      let traceReason = '';
+      const result = await requestApprovalSafely(
+        async () => { throw new Error('readline closed'); },
+        [], [], 0,
+        () => true,
+        async (reason) => { traceReason = reason; printed = approvalPromptFailureMessage(draftPath, 'test-slug'); },
+      );
+      expect(result).toBeUndefined();
+      expect(await readFile(draftPath, 'utf8')).toBe(post);
+      expect(printed).toBe(`Approval input was not received. The draft is saved at ${draftPath}. Run: npm run approve -- test-slug`);
+      expect(traceReason).toBe('EOF');
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('publishes the saved draft only after the standalone approval decision', async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'sourceloop-approve-script-'));
+    try {
+      const state = baseState();
+      const post = '# Test title\n\n## Section\n';
+      await saveDraft(directory, state, post);
+      const rejected = await applySavedDecision(directory, 'reject');
+      expect(rejected.approval).toBe('rejected');
+      await expect(readFile(path.join(directory, 'post.md'), 'utf8')).rejects.toThrow();
+      const approved = await applySavedDecision(directory, 'approve');
+      expect(approved.approval).toBe('approved');
+      expect(await readFile(path.join(directory, 'post.md'), 'utf8')).toBe(post);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it('reverts an edited section when final sentence verification finds a new failure', async () => {

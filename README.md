@@ -17,9 +17,11 @@ graph TD
   RF --> E
   E --> V[verify_editor_agent: recheck changed sentences]
   V --> S[seo_agent]
-  S --> A{readline approval after graph}
+  S --> D[write post.draft.md + state.json]
+  D --> A{readline approval}
   A -->|approve| P[output/<slug>/post.md]
-  A -->|reject| Q[state.json only]
+  A -->|reject| Q[keep draft and mark rejected]
+  A -->|EOF or input error| R[print approve command and exit 0]
 ```
 
 LangGraph provides explicit shared state, conditional edges for the checker-to-writer revision loop, and built-in LangSmith tracing when enabled. The interactive approval prompt runs after the graph. `--auto-approve` skips it.
@@ -51,9 +53,10 @@ npm run typecheck
 npm test
 npm run fetch-source -- https://your-public-article-url
 npm run pipeline -- --topic "Your topic" --audience "Your readers" --words 800-1000 --tone "Clear and practical"
+npm run approve -- <slug>
 ```
 
-Add `--auto-approve` for non-interactive publishing. Without it, SourceLoop asks you not to press keys while generation runs, then accepts only `approve`, `reject`, or `revise` with optional feedback. Empty or invalid responses are re-prompted. If stdin is not a terminal, SourceLoop saves `state.json`, exits non-zero, and prints `No interactive input; rerun with --auto-approve or in a terminal.` `--seed-unsupported-claim` is an explicit fault-injection flag that asks the first Writer call to include an unsourced statistic; label any resulting trace as fault-injected. Do not use the flag in normal publishing. `MAX_REVISIONS` defaults to 2.
+The pipeline always saves `output/<slug>/post.draft.md` and `state.json` before asking for approval, and prints the draft path. Enter `approve` to copy the draft to `post.md`, `reject` to retain the draft with rejected state, or `revise <feedback>` to save feedback for a later run. If stdin reaches EOF or errors, the pipeline logs the reason to the trace, prints a recovery instruction, and exits successfully without losing the draft. Run `npm run approve -- <slug>` later to review the saved title, word count, removed/unresolved counts, and warnings; that command accepts only `approve` or `reject`. `--auto-approve` publishes immediately after saving the draft. `--seed-unsupported-claim` is an explicit fault-injection flag; do not use it in normal publishing. `MAX_REVISIONS` defaults to 2.
 
 ## Sentence verification and citation safeguards
 

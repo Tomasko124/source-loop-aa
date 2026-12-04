@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import readline from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
-import { requestApproval } from './approval.js';
+import { approvalPromptFailureMessage, requestApprovalSafely, saveDraft } from './approval.js';
 import { buildGraph } from './graph.js';
 import { LocalTrace } from './trace.js';
 import { assemblePost, validateCitations, wordCount } from './guards.js';
@@ -26,31 +26,46 @@ async function main() {
     Object.assign(state, await buildGraph(trace).invoke(state as never));
     outputDir = `output/${state.seo.slug || runId}`;
     const post = assemblePost(state);
+    const draftPath = await saveDraft(outputDir, state, post);
+    console.log(`Title: ${state.seo.title}\nDescription: ${state.seo.metaDescription}\nWord count: ${wordCount(state.finalPost)}\nUnresolved claims:\n${state.unresolvedClaims.length ? state.unresolvedClaims.map((claim) => `- ${claim}`).join('\n') : '- none'}\nRemoved sentences:\n${state.removedClaims.length ? state.removedClaims.map((claim) => `- ${claim.sentence} — ${claim.reason}`).join('\n') : '- none'}\nWarnings:\n${state.warnings.length ? state.warnings.map((warning) => `- ${warning}`).join('\n') : '- none'}\nDraft path: ${draftPath}`);
     const citationErrors = validateCitations(post, state.sources);
-    if (citationErrors.length) {
+    if (citationErrors.length) throw new Error(`Citation validation failed: ${citationErrors.join('; ')}`);
+    if (autoApprove) {
+      await copyFile(draftPath, `${outputDir}/post.md`);
+      state.approval = 'approved';
       await saveState(outputDir, state);
-      throw new Error(`Citation validation failed: ${citationErrors.join('; ')}`);
-    }
-    await saveState(outputDir, state);
-    console.log(`Title: ${state.seo.title}\nDescription: ${state.seo.metaDescription}\nWord count: ${wordCount(state.finalPost)}\nUnresolved claims:\n${state.unresolvedClaims.length ? state.unresolvedClaims.map((claim) => `- ${claim}`).join('\n') : '- none'}\nRemoved sentences:\n${state.removedClaims.length ? state.removedClaims.map((claim) => `- ${claim.sentence} — ${claim.reason}`).join('\n') : '- none'}\nWarnings:\n${state.warnings.length ? state.warnings.map((warning) => `- ${warning}`).join('\n') : '- none'}\nPost path: ${outputDir}/post.md`);
-    if (!autoApprove && !stdin.isTTY) {
-      console.error('No interactive input; rerun with --auto-approve or in a terminal.');
-      throw new Error('Approval requires an interactive terminal.');
-    }
-    let decision: 'approve' | 'reject' | 'revise' = 'approve';
-    let feedback = '';
-    if (!autoApprove) {
-      const rl = readline.createInterface({ input: stdin, output: stdout });
-      const approval = await requestApproval((prompt) => rl.question(prompt), state.unresolvedClaims, state.warnings, state.removedClaims.length);
-      decision = approval.decision; feedback = approval.feedback; rl.close();
-    }
-    if (decision === 'approve' || autoApprove) {
-      state.approval = 'approved'; await writeFile(`${outputDir}/post.md`, post);
     } else {
-      state.approval = 'rejected';
-      if (decision === 'revise') state.reviewNotes.push(`Approval feedback for a subsequent run: ${feedback}`);
+      const rl = readline.createInterface({ input: stdin, output: stdout });
+      const approval = await requestApprovalSafely(
+        (prompt) => rl.question(prompt),
+        state.unresolvedClaims,
+        state.warnings,
+        state.removedClaims.length,
+        () => stdin.readableEnded || stdin.destroyed,
+        async (reason) => {
+          console.log(approvalPromptFailureMessage(draftPath, state.seo.slug || runId));
+          const time = new Date().toISOString();
+          try {
+            await trace.record({ node: 'approval_input', role: 'system', status: 'error', error: reason, start: time, end: time, durationMs: 0, inputKeys: [], summary: `Approval input failed: ${reason}`, loopIteration: state.revisionCount });
+          } catch (traceError) {
+            console.error(`Could not record approval input failure: ${traceError instanceof Error ? traceError.message : String(traceError)}`);
+          }
+        },
+      );
+      rl.close();
+      if (!approval) {
+        process.exitCode = 0;
+        return;
+      }
+      if (approval.decision === 'approve') {
+        await copyFile(draftPath, `${outputDir}/post.md`);
+        state.approval = 'approved';
+      } else {
+        state.approval = 'rejected';
+        if (approval.decision === 'revise') state.reviewNotes.push(`Approval feedback for a subsequent run: ${approval.feedback}`);
+      }
+      await saveState(outputDir, state);
     }
-    await saveState(outputDir, state);
     console.log(`Run trace: ${trace.directory}/trace.md`);
   } catch (error) {
     await saveState(outputDir, state);
