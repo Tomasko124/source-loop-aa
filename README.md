@@ -17,27 +17,27 @@ graph TD
   RF --> E
   E --> V[verify_editor_agent: recheck changed sentences]
   V --> S[seo_agent]
-  S --> D[write post.draft.md + state.json]
-  D --> A{readline approval}
+  S --> DR[write post.draft.md + state.json]
+  DR --> A{readline approval}
   A -->|approve| P[output/<slug>/post.md]
   A -->|reject| Q[keep draft and mark rejected]
-  A -->|EOF or input error| R[print approve command and exit 0]
+  A -->|EOF or input error| AC[print approve command and exit 0]
 ```
 
 LangGraph provides explicit shared state, conditional edges for the checker-to-writer revision loop, and built-in LangSmith tracing when enabled. The interactive approval prompt runs after the graph. `--auto-approve` skips it.
 
 ## Model and provider by role
 
-| Role | Provider | Model | Temperature |
+| Role | Default provider / model | Used for the example run | Temperature |
 |---|---|---|---:|
-| Researcher | Ollama | qwen2.5:7b | 0 |
-| Outliner | Ollama | qwen2.5:7b | 0 |
-| Writer | Ollama | qwen2.5:7b | 0 |
-| Fact-checker | Ollama | qwen2.5:7b | 0 |
-| Editor | Ollama | qwen2.5:7b | 0 |
-| SEO | Ollama | qwen2.5:7b | 0 |
+| Researcher | Ollama / qwen2.5:7b | Groq free tier / openai/gpt-oss-20b | 0 |
+| Outliner | Ollama / qwen2.5:7b | Groq free tier / openai/gpt-oss-20b | 0 |
+| Writer | Ollama / qwen2.5:7b | Groq free tier / openai/gpt-oss-20b | 0 |
+| Fact-checker | Ollama / qwen2.5:7b | Groq free tier / openai/gpt-oss-20b | 0 |
+| Editor | Ollama / qwen2.5:7b | Groq free tier / openai/gpt-oss-20b | 0 |
+| SEO | Ollama / qwen2.5:7b | Groq free tier / openai/gpt-oss-20b | 0 |
 
-Each role accepts `<ROLE>_MODEL` and `<ROLE>_TEMPERATURE` environment overrides. Optional OpenAI-compatible endpoints use `LLM_BASE_URL` and `LLM_API_KEY`; nothing requires a paid API. Ollama uses `numCtx: 8192`. Zod `^3.25.0` uses the LangChain-compatible v3 API; structured outputs validate and retry once with validation feedback.
+Each role accepts `<ROLE>_MODEL` and `<ROLE>_TEMPERATURE` environment overrides. Optional OpenAI-compatible endpoints use `LLM_BASE_URL` and `LLM_API_KEY`; nothing requires a paid API. Ollama uses `numCtx: 8192`. Zod `^3.25.0` uses the LangChain-compatible v3 API; structured outputs are parsed tolerantly, validated, and retried up to three times with validation feedback.
 
 ## Setup and corpus
 
