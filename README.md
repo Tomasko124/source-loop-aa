@@ -76,9 +76,36 @@ Before the pipeline requests approval, it saves `output/<slug>/post.draft.md` an
 
 `traces/<run-id>/events.jsonl` and `trace.md` record graph node, role/model, status, timestamps, duration, input keys, summary, errors, and loop iteration. These directories are not ignored and remain untouched until a real run. Optional LangSmith tracing uses `LANGSMITH_TRACING=true`, `LANGSMITH_API_KEY`, and `LANGSMITH_PROJECT`. Local traces always work without a key. Never include API keys in logs or commits. Add a real trace link or screenshots here after your own run; do not make a placeholder trace.
 
+## Example run
+
+- Topic: "What is retrieval-augmented generation (RAG) and when should you use it?", audience: software developers new to LLMs, target 800-1000 words.
+- Post: [output/retrieval-augmented-generation-explained/post.md](output/retrieval-augmented-generation-explained/post.md)
+- Local trace: [traces/2026-12-05T09-39-03-148Z-0897b029](traces/2026-12-05T09-39-03-148Z-0897b029/trace.md) (the Writer and the Fact-checker each ran three times, so the revision loop was exercised).
+- LangSmith trace: screenshots of the full pipeline run (all agents and the three Writer to Fact-checker passes) and of the project overview in [docs/](docs/)
+- Models: all six roles used `openai/gpt-oss-20b` through the Groq free tier (OpenAI-compatible endpoint, `reasoning_effort=low`). An earlier run with the local `qwen2.5:7b` model is kept for comparison in `traces/2026-12-04T20-20-35-233Z-017dbcdb`.
+- The example post is a raw pipeline result and is not publishable as is: see the defects listed in the retrospective. The article texts used as sources are not committed (`corpus/sources.txt` lists the URLs; rebuild with `npm run fetch-source`).
+
 ## Retrospective
 
-**TODO — complete after the first real run. No run results are fabricated here.**
+**What worked**
+- LangGraph gave explicit shared state and a conditional edge from the Fact-checker back to the Writer; the loop ran in real runs (three Writer and three Fact-checker executions in the example run).
+- Deterministic guards were more reliable than model judgement. The evidence quote must occur in the cited source text; the first strict version rejected every quote, and normalising citation markers like [1], spacing and punctuation fixed most of it (16 of 20 quotes matched on the same data).
+- Checking sentence by sentence (citation present, quote found, quote about the same subject, quote entails the sentence) caught real problems, for example a sentence about RAG that cited a passage about reasoning models, and invented details such as latency claims that the sources never make.
+- The Editor is kept under control by code: it cannot add citations, its changes are reverted when final verification fails, and markers for unverified claims are inserted by code only.
+- Separating the approval step into `npm run approve` saved the work twice, when the interactive prompt was lost because the process ended before the answer was read.
+
+**What did not work**
+- The small local model (`qwen2.5:7b`) copied sentences from the sources, produced posts of 426-717 words instead of 800-1000, and as a judge rejected sentences that the sources did support while letting through a sentence with a wrong citation in an earlier run.
+- A larger free hosted model was not a drop-in replacement: `gpt-oss-120b` hit the free daily token limit after a few runs, and `gpt-oss-20b` needed fixes (tolerant JSON parsing, separate instructions for each Researcher phase, low reasoning effort and a token limit) before it returned usable structured output.
+- The target length was never reached (571-636 words). The strict checks delete sentences that the three or four sources cannot support, and the Writer cannot add enough verifiable sentences from so little material.
+- Known defects in the final post: markers for claims whose sentences were already deleted can remain in the text, introductory sentences are not fact-checked so an unsupported superlative passed ("the most effective approach"), tags are derived heuristically and are weak, and the `[unverified: ...]` markers contain truncated internal reasons.
+- A process mistake: one run was started with failing tests and wasted half an hour; chaining the commands with `&&` prevents this.
+
+**Lessons**
+- Guards that check text in code are worth more than a second model call; model judges need to be tested in both directions (false accepts and false rejects).
+- Structured output has to be tolerant to the model: nulls, missing fields, extra prose and empty replies from reasoning models all occurred.
+- Test fixtures must match what the graph really loads; two failing tests were caused by a fixture file that did not contain the quote the fake model cited.
+- Plan the token budget when using a free hosted model; every failed run consumes it.
 
 ## Limitations
 

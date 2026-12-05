@@ -5,9 +5,15 @@ import { loadPrompt } from '../prompts.js';
 import { selectChunks } from '../retrieval.js';
 import type { BlogState, Claim, DraftSection, RemovedClaim, Source } from '../state.js';
 
-const schema = z.object({ sentences: z.array(z.object({ sentenceId: z.string(), text: z.string(), factual: z.boolean(), verdict: z.enum(['supported', 'partially_supported', 'unsupported']), sourceIds: z.array(z.string()), evidenceQuote: z.string(), reason: z.string() })) });
+const text = z.string().nullish().transform((value) => value ?? '');
+const boolish = (fallback: boolean) => z.preprocess((value) => value === undefined || value === null ? fallback : typeof value === 'string' ? value.trim().toLowerCase() === 'true' : value, z.boolean());
+const verdict = z.preprocess((value) => typeof value === 'string' ? value.trim().toLowerCase().replace(/[\s-]+/g, '_') : value, z.enum(['supported', 'partially_supported', 'unsupported']));
+const ids = z.preprocess((value) => value == null ? [] : typeof value === 'string' ? value.match(/S\d+/gi) ?? [] : value, z.array(z.string()));
+const schema = z.object({ sentences: z.array(z.object({ sentenceId: z.coerce.string(), text, factual: boolish(true), verdict, sourceIds: ids, evidenceQuote: text, reason: text })) });
+export { schema as factCheckSchema };
 const rewriteSchema = z.object({ markdown: z.string() });
-const entailmentSchema = z.object({ entailed: z.boolean(), reason: z.string() });
+const entailmentSchema = z.object({ entailed: boolish(false), reason: text });
+export { entailmentSchema };
 const quoteGuardReason = 'Evidence quote was not found in the cited source.';
 const citationIds = (sentence: string) => [...parseCitations(sentence)];
 
