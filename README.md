@@ -81,7 +81,7 @@ Before the pipeline requests approval, it saves `output/<slug>/post.draft.md` an
 - Topic: "What is retrieval-augmented generation (RAG) and when should you use it?", audience: software developers new to LLMs, target 800-1000 words.
 - Post: [output/retrieval-augmented-generation-explained/post.md](output/retrieval-augmented-generation-explained/post.md)
 - Local trace: [traces/2026-12-05T09-39-03-148Z-0897b029](traces/2026-12-05T09-39-03-148Z-0897b029/trace.md) (the Writer and the Fact-checker each ran three times, so the revision loop was exercised).
-- LangSmith trace: screenshots of the full pipeline run (all agents and the three Writer to Fact-checker passes) and of the project overview in [docs/](docs/)
+- LangSmith trace: screenshots of the full pipeline run (all agents and the three Writer to Fact-checker passes) and of the project overview in [docs/langsmith-pipeline-run.png](docs/langsmith-pipeline-run.png) and [docs/langsmith-project-overview.png](docs/langsmith-project-overview.png)
 - Models: all six roles used `openai/gpt-oss-20b` through the Groq free tier (OpenAI-compatible endpoint, `reasoning_effort=low`). An earlier run with the local `qwen2.5:7b` model is kept for comparison in `traces/2026-12-04T20-20-35-233Z-017dbcdb`.
 - The example post is a raw pipeline result and is not publishable as is: see the defects listed in the retrospective. The article texts used as sources are not committed (`corpus/sources.txt` lists the URLs; rebuild with `npm run fetch-source`).
 
